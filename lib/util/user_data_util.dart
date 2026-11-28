@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:logger/logger.dart';
 import 'package:flutter_nano_ffi/flutter_nano_ffi.dart';
-import 'package:kalium_wallet_flutter/appstate_container.dart';
 import 'package:kalium_wallet_flutter/localization.dart';
 import 'package:kalium_wallet_flutter/model/address.dart';
 import 'package:kalium_wallet_flutter/service_locator.dart';
@@ -12,7 +11,7 @@ import 'package:kalium_wallet_flutter/ui/util/ui_util.dart';
 
 import 'package:quiver/strings.dart';
 import 'package:validators/validators.dart';
-import 'package:barcode_scan/barcode_scan.dart';
+import 'package:barcode_scan2/barcode_scan2.dart';
 
 enum DataType { RAW, URL, ADDRESS, SEED }
 
@@ -31,9 +30,9 @@ class UserDataUtil {
   static final Logger log = sl.get<Logger>();
 
   static const MethodChannel _channel = const MethodChannel('fappchannel');
-  static StreamSubscription<dynamic> setStream;
+  static StreamSubscription<dynamic>? setStream;
 
-  static String _parseData(String data, DataType type) {
+  static String? _parseData(String data, DataType type) {
     data = data.trim();
     if (type == DataType.RAW) {
       return data;
@@ -57,25 +56,46 @@ class UserDataUtil {
     return null;
   }
 
-  static Future<String> getClipboardText(DataType type) async {
-    ClipboardData data = await Clipboard.getData("text/plain");
-    if (data == null || data.text == null) {
+  static Future<String?> getClipboardText(DataType type) async {
+    ClipboardData? data = await Clipboard.getData("text/plain");
+    String? text = data?.text;
+    if (text == null) {
       return null;
     }
-    return _parseData(data.text, type);
+    return _parseData(text, type);
   }
 
-  static Future<String> getQRData(DataType type, BuildContext context) async {
+  static Future<String?> scanQRCode() async {
     sl.get<UIUtil>().cancelLockEvent();
     try {
-      String data = await BarcodeScanner.scan(
-          StateContainer.of(context).curTheme.qrScanTheme);
-      if (isEmpty(data)) {
+      ScanResult result = await BarcodeScanner.scan();
+      if (result.type != ResultType.Barcode || isEmpty(result.rawContent)) {
         return null;
       }
-      return _parseData(data, type);
+      return result.rawContent;
+    } catch (e) {
+      log.e("QR Scan Error ${e.toString()}", error: e);
+      return null;
+    }
+  }
+
+  static Future<String?> getQRData(DataType type, BuildContext context) async {
+    sl.get<UIUtil>().cancelLockEvent();
+    try {
+      ScanResult result = await BarcodeScanner.scan();
+      if (result.type == ResultType.Cancelled) {
+        return QRScanErrs.CANCEL_ERROR;
+      }
+      if (result.type == ResultType.Error) {
+        log.e("QR Scan Error ${result.rawContent}");
+        return QRScanErrs.UNKNOWN_ERROR;
+      }
+      if (isEmpty(result.rawContent)) {
+        return null;
+      }
+      return _parseData(result.rawContent, type);
     } on PlatformException catch (e) {
-      if (e.code == BarcodeScanner.CameraAccessDenied) {
+      if (e.code == BarcodeScanner.cameraAccessDenied) {
         sl.get<UIUtil>().showSnackbar(
             AppLocalization.of(context).qrInvalidPermissions, context);
         return QRScanErrs.PERMISSION_DENIED;
@@ -85,8 +105,6 @@ class UserDataUtil {
             .showSnackbar(AppLocalization.of(context).qrUnknownError, context);
         return QRScanErrs.UNKNOWN_ERROR;
       }
-    } on FormatException {
-      return QRScanErrs.CANCEL_ERROR;
     } catch (e) {
       log.e("Unknown QR Scan Error ${e.toString()}", error: e);
       return QRScanErrs.UNKNOWN_ERROR;
@@ -103,18 +121,15 @@ class UserDataUtil {
       // Set item in clipboard
       await Clipboard.setData(new ClipboardData(text: value));
       // Auto clear it after 2 minutes
-      if (setStream != null) {
-        setStream.cancel();
-      }
+      setStream?.cancel();
       Future<dynamic> delayed = new Future.delayed(new Duration(minutes: 2));
       delayed.then((_) {
         return true;
       });
       setStream = delayed.asStream().listen((_) {
         Clipboard.getData("text/plain").then((data) {
-          if (data != null &&
-              data.text != null &&
-              NanoSeeds.isValidSeed(data.text)) {
+          String? text = data?.text;
+          if (text != null && NanoSeeds.isValidSeed(text)) {
             Clipboard.setData(ClipboardData(text: ""));
           }
         });

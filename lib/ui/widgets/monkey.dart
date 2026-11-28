@@ -9,7 +9,7 @@ class MonkeyWidget extends StatefulWidget {
   final String address;
   final double size;
 
-  MonkeyWidget({Key key, @required this.address, @required this.size}) : super(key: key);
+  MonkeyWidget({Key? key, required this.address, required this.size}) : super(key: key);
 
   @override
   _MonkeyWidgetState createState() => _MonkeyWidgetState();

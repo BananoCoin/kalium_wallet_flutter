@@ -22,24 +22,28 @@ class IntroBackupSeedPage extends StatefulWidget {
 
 class _IntroBackupSeedState extends State<IntroBackupSeedPage> {
   var _scaffoldKey = new GlobalKey<ScaffoldState>();
-  String _seed;
-  List<String> _mnemonic;
-  bool _showMnemonic;
+  String? _seed;
+  List<String>? _mnemonic;
+  bool _showMnemonic = true;
 
   @override
   void initState() {
     super.initState();
     sl.get<Vault>().getSeed().then((seed) {
+      if (seed == null) {
+        return;
+      }
       setState(() {
         _seed = seed;
         _mnemonic = NanoMnemomics.seedToMnemonic(seed);
       });
     });
-    _showMnemonic = true;
   }
 
   @override
   Widget build(BuildContext context) {
+    final String? seed = _seed;
+    final List<String>? mnemonic = _mnemonic;
     return Scaffold(
       resizeToAvoidBottomInset: false,
       key: _scaffoldKey,
@@ -146,10 +150,10 @@ class _IntroBackupSeedState extends State<IntroBackupSeedPage> {
                       ),
                     ),
                     // Mnemonic word list
-                    _seed != null && _mnemonic != null
+                    seed != null && mnemonic != null
                         ? _showMnemonic
-                            ? MnemonicDisplay(wordList: _mnemonic)
-                            : PlainSeedDisplay(seed: _seed)
+                            ? MnemonicDisplay(wordList: mnemonic)
+                            : PlainSeedDisplay(seed: seed)
                         : Text('')
                   ],
                 ),

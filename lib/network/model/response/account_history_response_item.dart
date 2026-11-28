@@ -6,7 +6,7 @@ import 'package:kalium_wallet_flutter/util/numberutil.dart';
 
 part 'account_history_response_item.g.dart';
 
-int _toInt(String v) => v == null ? 0 : int.tryParse(v);
+int? _toInt(String? v) => v == null ? 0 : int.tryParse(v);
 
 @JsonSerializable()
 class AccountHistoryResponseItem {
@@ -23,31 +23,25 @@ class AccountHistoryResponseItem {
   String hash;
 
   @JsonKey(name: 'height', fromJson: _toInt)
-  int height;
+  int? height;
 
-  @JsonKey(ignore: true)
-  bool confirmed;
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  bool? confirmed;
 
   AccountHistoryResponseItem({
-    String type,
-    String account,
-    String amount,
-    String hash,
-    int height,
+    required this.type,
+    required this.account,
+    required this.amount,
+    required this.hash,
+    this.height,
     this.confirmed,
-  }) {
-    this.type = type;
-    this.account = account;
-    this.amount = amount;
-    this.hash = hash;
-    this.height = height;
-  }
+  });
 
-  String getShortString() {
+  String? getShortString() {
     return new Address(this.account).getShortString();
   }
 
-  String getShorterString() {
+  String? getShorterString() {
     return new Address(this.account).getShorterString();
   }
 

@@ -1,18 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:kalium_wallet_flutter/appstate_container.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 class WebviewDisplayScreen extends StatefulWidget {
   final String url;
 
-  const WebviewDisplayScreen({Key key, @required this.url}) : super(key: key);
+  const WebviewDisplayScreen({Key? key, required this.url}) : super(key: key);
 
   @override
   _WebviewDisplayScreenState createState() => _WebviewDisplayScreenState();
 }
 
 class _WebviewDisplayScreenState extends State<WebviewDisplayScreen> {
-  WebViewController _controller;
+  late WebViewController _controller;
 
   @override
   void initState() {
@@ -27,7 +28,10 @@ class _WebviewDisplayScreenState extends State<WebviewDisplayScreen> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: StateContainer.of(context).curTheme.backgroundDark,
-        brightness: StateContainer.of(context).curTheme.brightness,
+        systemOverlayStyle:
+            StateContainer.of(context).curTheme.brightness == Brightness.dark
+                ? SystemUiOverlayStyle.light
+                : SystemUiOverlayStyle.dark,
         iconTheme:
             IconThemeData(color: StateContainer.of(context).curTheme.text),
       ),

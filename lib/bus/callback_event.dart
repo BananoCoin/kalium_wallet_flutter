@@ -4,5 +4,5 @@ import 'package:kalium_wallet_flutter/network/model/response/callback_response.d
 class CallbackEvent implements Event {
   final CallbackResponse response;
 
-  CallbackEvent({this.response});
+  CallbackEvent({required this.response});
 }

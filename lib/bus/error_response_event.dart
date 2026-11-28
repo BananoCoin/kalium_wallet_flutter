@@ -4,5 +4,5 @@ import 'package:kalium_wallet_flutter/network/model/response/error_response.dart
 class ErrorEvent implements Event {
   final ErrorResponse response;
 
-  ErrorEvent({this.response});
+  ErrorEvent({required this.response});
 }

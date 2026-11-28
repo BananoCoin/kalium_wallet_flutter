@@ -13,7 +13,8 @@ class NumberUtil {
   ///
   static Decimal getRawAsUsableDecimal(String raw) {
     Decimal amount = Decimal.parse(raw.toString());
-    Decimal result = amount / Decimal.parse(rawPerNano.toString());
+    Decimal result =
+        (amount / Decimal.parse(rawPerNano.toString())).toDecimal();
     return result;
   }
 
@@ -24,7 +25,9 @@ class NumberUtil {
   ///
   static double truncateDecimal(Decimal input,
       {int digits = maxDecimalDigits}) {
-    return (input * Decimal.fromInt(pow(10, digits))).truncateToDouble() /
+    return (input * Decimal.fromInt(pow(10, digits).toInt()))
+            .truncate()
+            .toDouble() /
         pow(10, digits);
   }
 

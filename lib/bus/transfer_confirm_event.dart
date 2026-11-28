@@ -4,5 +4,5 @@ import 'package:kalium_wallet_flutter/network/model/response/account_balance_ite
 class TransferConfirmEvent implements Event {
   final Map<String, AccountBalanceItem> balMap;
 
-  TransferConfirmEvent({this.balMap});
+  TransferConfirmEvent({required this.balMap});
 }

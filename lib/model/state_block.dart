@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
-import 'package:meta/meta.dart';
 import 'package:json_annotation/json_annotation.dart';
 import 'package:flutter_nano_ffi/flutter_nano_ffi.dart';
 
@@ -30,31 +29,31 @@ class StateBlock {
   String representative;
 
   @JsonKey(name:'balance')
-  String balance;
+  String? balance;
 
   @JsonKey(name:'link')
   String link;
 
   @JsonKey(name:'signature')
-  String signature;
+  String? signature;
 
-  @JsonKey(ignore:true)
-  String hash;
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  String? hash;
 
   // Private key is only included on this object for seed sweeping requests
-  @JsonKey(ignore:true)
-  String privKey;
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  String? privKey;
 
   // Represents the amount this block intends to send
   // should be used to calculate balance after this send
-  @JsonKey(ignore:true)
-  String sendAmount;
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  String? sendAmount;
   // Represents subtype of this block: send/receive/change/openm
-  @JsonKey(ignore:true)
-  String subType;
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  String? subType;
   // Represents local currency value of this TX
-  @JsonKey(ignore: true)
-  String localCurrencyValue;
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  String? localCurrencyValue;
 
   /// StateBlock constructor.
   /// subtype is one of "send", "receive", "change", "open"
@@ -62,15 +61,11 @@ class StateBlock {
   /// then balance should be send amount (not balance after send).
   /// This is by design of this app, where we get previous balance in a server request 
   /// and update it later before signing
-  StateBlock({String subtype, @required String previous, @required String representative,
-              @required String balance, @required String link, @required String account,
-              this.privKey, this.localCurrencyValue}) {
-    this.link = link;
-    this.subType = subtype;
-    this.type = BlockTypes.STATE;
-    this.previous = previous;
-    this.account = account;
-    this.representative = representative;
+  StateBlock({String? subtype, required this.previous, required this.representative,
+              required String balance, required this.link, required this.account,
+              this.privKey, this.localCurrencyValue})
+      : subType = subtype,
+        type = BlockTypes.STATE {
     if (subtype == BlockTypes.SEND || subtype == BlockTypes.RECEIVE) {
       this.sendAmount = balance;
     } else {
@@ -80,7 +75,8 @@ class StateBlock {
 
   /// Used to set balance after receiving previous balance info from server
   void setBalance(String previousBalance) {
-    if (this.sendAmount == null) { return; }
+    String? sendAmount = this.sendAmount;
+    if (sendAmount == null) { return; }
     BigInt previous = BigInt.parse(previousBalance);
     if (this.subType == BlockTypes.SEND) {
       // Subtract sendAmount from previous balance
@@ -98,17 +94,19 @@ class StateBlock {
 
   /// Sign block with private key
   /// Returns signature if signed, null if this block is invalid and can't be signed
-  Future<String> sign(String privateKey) async {
-    if (this.balance == null) { return null; }
-    this.hash = NanoBlocks.computeStateHash(
+  Future<String?> sign(String privateKey) async {
+    String? balance = this.balance;
+    if (balance == null) { return null; }
+    String hash = NanoBlocks.computeStateHash(
                       NanoAccountType.BANANO,
                       this.account,
                       this.previous,
                       this.representative,
-                      BigInt.parse(this.balance),
+                      BigInt.parse(balance),
                       this.link
                   );
-    this.signature = NanoSignatures.signBlock(this.hash, privateKey);
+    this.hash = hash;
+    this.signature = NanoSignatures.signBlock(hash, privateKey);
     return this.signature;
   }
 

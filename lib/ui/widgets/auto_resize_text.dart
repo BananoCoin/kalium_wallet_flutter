@@ -11,8 +11,8 @@ class AutoSizeText extends StatelessWidget {
   /// If the [style] argument is null, the text will use the style from the
   /// closest enclosing [DefaultTextStyle].
   const AutoSizeText(
-    this.data, {
-    Key key,
+    String this.data, {
+    Key? key,
     this.style,
     this.minFontSize = 12.0,
     this.maxFontSize,
@@ -26,16 +26,15 @@ class AutoSizeText extends StatelessWidget {
     this.textScaleFactor,
     this.maxLines,
     this.semanticsLabel,
-  })  : assert(data != null),
-        assert(minFontSize > 0),
+  })  : assert(minFontSize > 0),
         assert(stepGranularity >= 0.1),
         textSpan = null,
         super(key: key);
 
   /// Creates a [AutoSizeText] widget with a [TextSpan].
   const AutoSizeText.rich(
-    this.textSpan, {
-    Key key,
+    TextSpan this.textSpan, {
+    Key? key,
     this.style,
     this.minFontSize = 12.0,
     this.maxFontSize,
@@ -49,8 +48,7 @@ class AutoSizeText extends StatelessWidget {
     this.textScaleFactor,
     this.maxLines,
     this.semanticsLabel,
-  })  : assert(textSpan != null),
-        assert(minFontSize > 0),
+  })  : assert(minFontSize > 0),
         assert(stepGranularity >= 0.1),
         data = null,
         super(key: key);
@@ -58,19 +56,19 @@ class AutoSizeText extends StatelessWidget {
   /// The text to display.
   ///
   /// This will be null if a [textSpan] is provided instead.
-  final String data;
+  final String? data;
 
   /// The text to display as a [TextSpan].
   ///
   /// This will be null if [data] is provided instead.
-  final TextSpan textSpan;
+  final TextSpan? textSpan;
 
   /// If non-null, the style to use for this text.
   ///
   /// If the style's "inherit" property is true, the style will be merged with
   /// the closest enclosing [DefaultTextStyle]. Otherwise, the style will
   /// replace the closest enclosing [DefaultTextStyle].
-  final TextStyle style;
+  final TextStyle? style;
 
   /// The minimum text size constraint to be used when auto-sizing text.
   ///
@@ -80,7 +78,7 @@ class AutoSizeText extends StatelessWidget {
   /// The maximum text size constraint to be used when auto-sizing text.
   ///
   /// Is being ignored if [presetFontSizes] is set.
-  final double maxFontSize;
+  final double? maxFontSize;
 
   /// The steps in which the font size is being adapted to constraints.
   ///
@@ -97,10 +95,10 @@ class AutoSizeText extends StatelessWidget {
   ///
   /// **Important:** The presetFontSizes are used the order they are given in.
   /// If the first fontSize matches, all others are being ignored.
-  final List<double> presetFontSizes;
+  final List<double>? presetFontSizes;
 
   /// How the text should be aligned horizontally.
-  final TextAlign textAlign;
+  final TextAlign? textAlign;
 
   /// The directionality of the text.
   ///
@@ -115,7 +113,7 @@ class AutoSizeText extends StatelessWidget {
   /// its left.
   ///
   /// Defaults to the ambient [Directionality], if any.
-  final TextDirection textDirection;
+  final TextDirection? textDirection;
 
   /// Used to select a font when the same Unicode character can
   /// be rendered differently, depending on the locale.
@@ -124,16 +122,16 @@ class AutoSizeText extends StatelessWidget {
   /// is inherited from the enclosing app with `Localizations.localeOf(context)`.
   ///
   /// See [RenderParagraph.locale] for more information.
-  final Locale locale;
+  final Locale? locale;
 
   /// Whether the text should break at soft line breaks.
   ///
   /// If false, the glyphs in the text will be positioned as if there was
   /// unlimited horizontal space.
-  final bool softWrap;
+  final bool? softWrap;
 
   /// How visual overflow should be handled.
-  final TextOverflow overflow;
+  final TextOverflow? overflow;
 
   /// The number of font pixels for each logical pixel.
   ///
@@ -145,7 +143,7 @@ class AutoSizeText extends StatelessWidget {
   /// The value given to the constructor as textScaleFactor. If null, will
   /// use the [MediaQueryData.textScaleFactor] obtained from the ambient
   /// [MediaQuery], or 1.0 if there is no [MediaQuery] in scope.
-  final double textScaleFactor;
+  final double? textScaleFactor;
 
   /// An optional maximum number of lines for the text to span, wrapping if necessary.
   /// If the text exceeds the given number of lines, it will be resized according
@@ -158,13 +156,13 @@ class AutoSizeText extends StatelessWidget {
   /// an explicit number for its [DefaultTextStyle.maxLines], then the
   /// [DefaultTextStyle] value will take precedence. You can use a [RichText]
   /// widget directly to entirely override the [DefaultTextStyle].
-  final int maxLines;
+  final int? maxLines;
 
   /// An alternative semantics label for this text.
   ///
   /// If present, the semantics of this widget will contain this value instead
   /// of the actual text.
-  final String semanticsLabel;
+  final String? semanticsLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -176,12 +174,14 @@ class AutoSizeText extends StatelessWidget {
           "MinFontSize has to be smaller or equal than maxFontSize.");
 
       DefaultTextStyle defaultTextStyle = DefaultTextStyle.of(context);
-      TextStyle effectiveStyle = style;
-      if (style == null || style.inherit)
+      TextStyle? effectiveStyle = style;
+      if (effectiveStyle == null || effectiveStyle.inherit)
         effectiveStyle = defaultTextStyle.style.merge(style);
+      final double styleFontSize = effectiveStyle.fontSize!;
 
       var effectiveMaxLines = maxLines ?? defaultTextStyle.maxLines;
 
+      final List<double>? presetFontSizes = this.presetFontSizes;
       int presetIndex = 0;
       if (presetFontSizes != null) {
         assert(presetFontSizes.isNotEmpty, "PresetFontSizes is empty.");
@@ -189,15 +189,14 @@ class AutoSizeText extends StatelessWidget {
 
       double initialFontSize;
       if (presetFontSizes == null) {
-        var current = effectiveStyle.fontSize;
+        var current = styleFontSize;
         initialFontSize = current.clamp(minFontSize, effectiveMaxFontSize);
       } else {
         initialFontSize = presetFontSizes[presetIndex++];
       }
 
-      var unitScale = 1 / effectiveStyle.fontSize;
-      var currentScale =
-          (initialFontSize * userScaleFactor) / effectiveStyle.fontSize;
+      var unitScale = 1 / styleFontSize;
+      var currentScale = (initialFontSize * userScaleFactor) / styleFontSize;
 
       while (!_checkTextFits(currentScale, effectiveStyle, effectiveMaxLines,
           size.maxWidth, size.maxHeight)) {
@@ -219,6 +218,7 @@ class AutoSizeText extends StatelessWidget {
   }
 
   Widget _buildText(double scale, TextStyle style) {
+    final String? data = this.data;
     if (data != null) {
       return Text(
         data,
@@ -234,7 +234,7 @@ class AutoSizeText extends StatelessWidget {
       );
     } else {
       return Text.rich(
-        textSpan,
+        textSpan!,
         style: style,
         textAlign: textAlign,
         textDirection: textDirection,
@@ -248,7 +248,7 @@ class AutoSizeText extends StatelessWidget {
     }
   }
 
-  bool _checkTextFits(double scale, TextStyle style, int maxLines,
+  bool _checkTextFits(double scale, TextStyle style, int? maxLines,
       double maxWidth, double maxHeight) {
     var span = textSpan ??
         TextSpan(

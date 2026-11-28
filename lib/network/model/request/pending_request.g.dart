@@ -8,12 +8,12 @@ part of 'pending_request.dart';
 
 PendingRequest _$PendingRequestFromJson(Map<String, dynamic> json) =>
     PendingRequest(
-      action: json['action'] as String ?? Actions.PENDING,
+      action: json['action'] as String? ?? Actions.PENDING,
       account: json['account'] as String,
-      source: json['source'] as bool ?? true,
-      count: json['count'] as int,
-      threshold: json['threshold'] as String,
-      includeActive: json['include_active'] as bool ?? true,
+      source: json['source'] as bool? ?? true,
+      count: (json['count'] as num).toInt(),
+      threshold: json['threshold'] as String?,
+      includeActive: json['include_active'] as bool? ?? true,
     );
 
 Map<String, dynamic> _$PendingRequestToJson(PendingRequest instance) =>
@@ -22,6 +22,6 @@ Map<String, dynamic> _$PendingRequestToJson(PendingRequest instance) =>
       'account': instance.account,
       'source': instance.source,
       'count': instance.count,
-      'threshold': instance.threshold,
+      'threshold': ?instance.threshold,
       'include_active': instance.includeActive,
     };

@@ -40,16 +40,18 @@ class _AppPopupButtonState extends State<AppPopupButton> {
     } else if (!QRScanErrs.ERROR_LIST.contains(scanResult)) {
       // Is a URI
       Address address = Address(scanResult);
-      if (address.address == null) {
+      String? scannedAddress = address.address;
+      String? scannedAmount = address.amount;
+      if (scannedAddress == null) {
         sl.get<UIUtil>().showSnackbar(
             AppLocalization.of(context).qrInvalidAddress, context);
       } else {
         // See if this address belongs to a contact
-        Contact contact =
-            await sl.get<DBHelper>().getContactWithAddress(address.address);
+        Contact? contact =
+            await sl.get<DBHelper>().getContactWithAddress(scannedAddress);
         // If amount is present, fill it and go to SendConfirm
-        BigInt amountBigInt =
-            address.amount != null ? BigInt.tryParse(address.amount) : null;
+        BigInt? amountBigInt =
+            scannedAmount != null ? BigInt.tryParse(scannedAmount) : null;
         bool sufficientBalance = false;
         if (amountBigInt != null && amountBigInt < BigInt.from(10).pow(27)) {
           sl.get<UIUtil>().showSnackbar(
@@ -58,17 +60,17 @@ class _AppPopupButtonState extends State<AppPopupButton> {
                   .replaceAll("%1", "0.000001"),
               context);
         } else if (amountBigInt != null &&
-            StateContainer.of(context).wallet.accountBalance > amountBigInt) {
+            StateContainer.of(context).wallet!.accountBalance > amountBigInt) {
           sufficientBalance = true;
         }
-        if (amountBigInt != null && sufficientBalance) {
+        if (scannedAmount != null && amountBigInt != null && sufficientBalance) {
           // Go to confirm sheet
           Sheets.showAppHeightNineSheet(
               context: context,
               widget: SendConfirmSheet(
-                  amountRaw: address.amount,
+                  amountRaw: scannedAmount,
                   destination:
-                      contact != null ? contact.address : address.address,
+                      contact != null ? contact.address : scannedAddress,
                   contactName: contact != null ? contact.name : null));
         } else {
           // Go to send sheet
@@ -77,8 +79,8 @@ class _AppPopupButtonState extends State<AppPopupButton> {
               widget: SendSheet(
                 localCurrency: StateContainer.of(context).curCurrency,
                 contact: contact,
-                address: contact != null ? contact.address : address.address,
-                quickSendAmount: amountBigInt != null ? address.amount : null,
+                address: contact != null ? contact.address : scannedAddress,
+                quickSendAmount: amountBigInt != null ? scannedAmount : null,
               ));
         }
       }
@@ -111,7 +113,7 @@ class _AppPopupButtonState extends State<AppPopupButton> {
         // Send Button
         GestureDetector(
           onVerticalDragStart: (StateContainer.of(context).wallet != null &&
-                  StateContainer.of(context).wallet.accountBalance >
+                  StateContainer.of(context).wallet!.accountBalance >
                       BigInt.zero)
               ? (value) {
                   setState(() {
@@ -120,7 +122,7 @@ class _AppPopupButtonState extends State<AppPopupButton> {
                 }
               : (value) {},
           onVerticalDragEnd: (StateContainer.of(context).wallet != null &&
-                  StateContainer.of(context).wallet.accountBalance >
+                  StateContainer.of(context).wallet!.accountBalance >
                       BigInt.zero)
               ? (value) {
                   isSendButtonColorPrimary = true;
@@ -138,7 +140,7 @@ class _AppPopupButtonState extends State<AppPopupButton> {
                 }
               : (value) {},
           onVerticalDragUpdate: (StateContainer.of(context).wallet != null &&
-                  StateContainer.of(context).wallet.accountBalance >
+                  StateContainer.of(context).wallet!.accountBalance >
                       BigInt.zero)
               ? (dragUpdateDetails) {
                   if (dragUpdateDetails.localPosition.dy < -60) {
@@ -190,7 +192,7 @@ class _AppPopupButtonState extends State<AppPopupButton> {
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(100.0)),
               color: StateContainer.of(context).wallet != null &&
-                      StateContainer.of(context).wallet.accountBalance >
+                      StateContainer.of(context).wallet!.accountBalance >
                           BigInt.zero
                   ? isSendButtonColorPrimary
                       ? StateContainer.of(context).curTheme.primary
@@ -205,7 +207,7 @@ class _AppPopupButtonState extends State<AppPopupButton> {
               ),
               onPressed: () {
                 if (StateContainer.of(context).wallet != null &&
-                    StateContainer.of(context).wallet.accountBalance >
+                    StateContainer.of(context).wallet!.accountBalance >
                         BigInt.zero) {
                   Sheets.showAppHeightNineSheet(
                       context: context,
@@ -215,12 +217,12 @@ class _AppPopupButtonState extends State<AppPopupButton> {
                 }
               },
               highlightColor: StateContainer.of(context).wallet != null &&
-                      StateContainer.of(context).wallet.accountBalance >
+                      StateContainer.of(context).wallet!.accountBalance >
                           BigInt.zero
                   ? StateContainer.of(context).curTheme.background40
                   : Colors.transparent,
               splashColor: StateContainer.of(context).wallet != null &&
-                      StateContainer.of(context).wallet.accountBalance >
+                      StateContainer.of(context).wallet!.accountBalance >
                           BigInt.zero
                   ? StateContainer.of(context).curTheme.background40
                   : Colors.transparent,

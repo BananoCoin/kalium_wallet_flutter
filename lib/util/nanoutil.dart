@@ -26,13 +26,14 @@ class NanoUtil {
   }
 
   Future<void> loginAccount(BuildContext context) async {
-    Account selectedAcct = await sl.get<DBHelper>().getSelectedAccount();
+    Account? selectedAcct = await sl.get<DBHelper>().getSelectedAccount();
     if (selectedAcct == null) {
+      String? seed = await sl.get<Vault>().getSeed();
       selectedAcct = Account(
           index: 0,
           lastAccess: 0,
           name: AppLocalization.of(context).defaultAccountName,
-          address: NanoUtil.seedToAddress(await sl.get<Vault>().getSeed(), 0),
+          address: NanoUtil.seedToAddress(seed!, 0),
           selected: true);
       await sl.get<DBHelper>().saveAccount(selectedAcct);
     }

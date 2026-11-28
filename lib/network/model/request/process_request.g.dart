@@ -9,7 +9,7 @@ part of 'process_request.dart';
 ProcessRequest _$ProcessRequestFromJson(Map<String, dynamic> json) =>
     ProcessRequest(
       block: json['block'] as String,
-      doWork: json['do_work'] as bool ?? true,
+      doWork: json['do_work'] as bool? ?? true,
     )..action = json['action'] as String;
 
 Map<String, dynamic> _$ProcessRequestToJson(ProcessRequest instance) =>

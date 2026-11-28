@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:kalium_wallet_flutter/appstate_container.dart';
 import 'package:kalium_wallet_flutter/bus/events.dart';
 import 'package:kalium_wallet_flutter/dimens.dart';
+import 'package:kalium_wallet_flutter/model/db/account.dart';
 import 'package:kalium_wallet_flutter/model/db/appdb.dart';
 import 'package:kalium_wallet_flutter/model/db/contact.dart';
 import 'package:kalium_wallet_flutter/network/account_service.dart';
@@ -32,12 +33,12 @@ import 'package:kalium_wallet_flutter/ui/widgets/security.dart';
 class SendConfirmSheet extends StatefulWidget {
   final String amountRaw;
   final String destination;
-  final String contactName;
-  final String localCurrency;
+  final String? contactName;
+  final String? localCurrency;
   final bool maxSend;
   SendConfirmSheet(
-      {this.amountRaw,
-      this.destination,
+      {required this.amountRaw,
+      required this.destination,
       this.contactName,
       this.localCurrency,
       this.maxSend = false})
@@ -47,12 +48,12 @@ class SendConfirmSheet extends StatefulWidget {
 }
 
 class _SendConfirmSheetState extends State<SendConfirmSheet> {
-  String amount;
-  bool animationOpen;
-  bool sent;
-  StateContainerState state;
+  late String amount;
+  late bool animationOpen;
+  late bool sent;
+  late StateContainerState state;
 
-  StreamSubscription<AuthenticatedEvent> _authSub;
+  late StreamSubscription<AuthenticatedEvent> _authSub;
 
   void _registerBus() {
     _authSub = EventTaxiImpl.singleton()
@@ -65,9 +66,7 @@ class _SendConfirmSheetState extends State<SendConfirmSheet> {
   }
 
   void _destroyBus() {
-    if (_authSub != null) {
-      _authSub.cancel();
-    }
+    _authSub.cancel();
   }
 
   @override
@@ -294,25 +293,29 @@ class _SendConfirmSheetState extends State<SendConfirmSheet> {
   Future<void> _doSend() async {
     try {
       _showSendingAnimation(context);
+      String? frontier = state.wallet!.frontier;
+      String? address = state.wallet!.address;
+      if (frontier == null || address == null) {
+        throw StateError("wallet has no frontier or address to send from");
+      }
       ProcessResponse resp = await sl.get<AccountService>().requestSend(
-          state.wallet.representative,
-          state.wallet.frontier,
+          state.wallet!.representative,
+          frontier,
           widget.amountRaw,
           widget.destination,
-          state.wallet.address,
-          state.selectedAccount.index < 0
-              ? await sl
-                  .get<Vault>()
-                  .getPrivateKey(state.selectedAccount.address)
-              : NanoUtil.seedToPrivate(
-                  await sl.get<Vault>().getSeed(), state.selectedAccount.index),
+          address,
+          await _selectedAccountPrivateKey(),
           max: widget.maxSend);
-      state.wallet.frontier = resp.hash;
-      state.wallet.accountBalance += BigInt.parse(widget.amountRaw);
+      String? hash = resp.hash;
+      if (hash == null) {
+        throw StateError("process response has no hash");
+      }
+      state.wallet!.frontier = hash;
+      state.wallet!.accountBalance += BigInt.parse(widget.amountRaw);
       // Show complete
-      Contact contact =
+      Contact? contact =
           await sl.get<DBHelper>().getContactWithAddress(widget.destination);
-      String contactName = contact == null ? null : contact.name;
+      String? contactName = contact == null ? null : contact.name;
       Navigator.of(context).popUntil(RouteUtils.withNameLike('/home'));
       state.requestUpdate();
       Sheets.showAppHeightNineSheet(
@@ -336,10 +339,31 @@ class _SendConfirmSheetState extends State<SendConfirmSheet> {
     }
   }
 
+  Future<String> _selectedAccountPrivateKey() async {
+    Account account = state.selectedAccount;
+    if (account.index >= 0) {
+      String? seed = await sl.get<Vault>().getSeed();
+      if (seed == null) throw StateError("Missing seed");
+      return NanoUtil.seedToPrivate(seed, account.index);
+    }
+    String? accountAddress = account.address;
+    if (accountAddress == null) throw StateError("Missing account address");
+    String? privateKey = await sl.get<Vault>().getPrivateKey(accountAddress);
+    if (privateKey == null) throw StateError("Missing private key");
+    return privateKey;
+  }
+
   Future<void> authenticateWithPin() async {
     // PIN Authentication
-    String expectedPin = await sl.get<Vault>().getPin();
-    bool auth = await Navigator.of(context)
+    String? expectedPin = await sl.get<Vault>().getPin();
+    if (expectedPin == null) {
+      sl
+          .get<UIUtil>()
+          .showSnackbar(AppLocalization.of(context).sendError, context);
+      Navigator.of(context).pop();
+      return;
+    }
+    bool? auth = await Navigator.of(context)
         .push(MaterialPageRoute(builder: (BuildContext context) {
       return new PinScreen(
         PinOverlayType.ENTER_PIN,

@@ -7,6 +7,7 @@ import 'package:logger/logger.dart';
 import 'package:kalium_wallet_flutter/appstate_container.dart';
 import 'package:kalium_wallet_flutter/localization.dart';
 import 'package:kalium_wallet_flutter/dimens.dart';
+import 'package:kalium_wallet_flutter/model/db/account.dart';
 import 'package:kalium_wallet_flutter/model/wallet.dart';
 import 'package:kalium_wallet_flutter/network/account_service.dart';
 import 'package:kalium_wallet_flutter/network/model/response/account_info_response.dart';
@@ -27,7 +28,8 @@ class AppTransferConfirmSheet extends StatefulWidget {
   final Map<String, AccountBalanceItem> privKeyBalanceMap;
   final Function errorCallback;
 
-  AppTransferConfirmSheet({this.privKeyBalanceMap, this.errorCallback})
+  AppTransferConfirmSheet(
+      {required this.privKeyBalanceMap, required this.errorCallback})
       : super();
 
   _AppTransferConfirmSheetState createState() =>
@@ -36,15 +38,15 @@ class AppTransferConfirmSheet extends StatefulWidget {
 
 class _AppTransferConfirmSheetState extends State<AppTransferConfirmSheet> {
   // Total amount there is to transfer
-  BigInt totalToTransfer;
-  String totalAsReadableAmount;
+  late BigInt totalToTransfer;
+  late String totalAsReadableAmount;
   // Need to be received by current account
-  PendingResponse accountPending;
+  PendingResponse? accountPending;
   // Whether animation overlay is open
-  bool animationOpen;
+  late bool animationOpen;
 
   // StateContainer instead
-  StateContainerState state;
+  late StateContainerState state;
 
   @override
   void initState() {
@@ -54,8 +56,12 @@ class _AppTransferConfirmSheetState extends State<AppTransferConfirmSheet> {
     this.animationOpen = false;
     widget.privKeyBalanceMap
         .forEach((String account, AccountBalanceItem accountBalanceItem) {
-      totalToTransfer += BigInt.parse(accountBalanceItem.balance) +
-          BigInt.parse(accountBalanceItem.pending);
+      String? balance = accountBalanceItem.balance;
+      String? pending = accountBalanceItem.pending;
+      if (balance == null || pending == null) {
+        return;
+      }
+      totalToTransfer += BigInt.parse(balance) + BigInt.parse(pending);
     });
     this.totalAsReadableAmount =
         NumberUtil.getRawAsUsableString(totalToTransfer.toString());
@@ -179,12 +185,34 @@ class _AppTransferConfirmSheetState extends State<AppTransferConfirmSheet> {
     );
   }
 
+  Future<String> _selectedAccountPrivateKey() async {
+    Account account = state.selectedAccount;
+    if (account.index >= 0) {
+      String? seed = await sl.get<Vault>().getSeed();
+      if (seed == null) throw StateError("Missing seed");
+      return NanoUtil.seedToPrivate(seed, account.index);
+    }
+    String? accountAddress = account.address;
+    if (accountAddress == null) throw StateError("Missing account address");
+    String? privateKey = await sl.get<Vault>().getPrivateKey(accountAddress);
+    if (privateKey == null) throw StateError("Missing private key");
+    return privateKey;
+  }
+
   Future<void> processWallets() async {
     BigInt totalTransferred = BigInt.zero;
     try {
       state.lockCallback();
       for (String account in widget.privKeyBalanceMap.keys) {
-        AccountBalanceItem balanceItem = widget.privKeyBalanceMap[account];
+        AccountBalanceItem balanceItem = widget.privKeyBalanceMap[account]!;
+        String? sweepBalance = balanceItem.balance;
+        if (sweepBalance == null || balanceItem.pending == null) {
+          continue;
+        }
+        String? privKey = balanceItem.privKey;
+        if (privKey == null) {
+          throw StateError("sweep account has no private key");
+        }
         // Get frontiers first
         AccountInfoResponse resp =
             await sl.get<AccountService>().getAccountInfo(account);
@@ -196,28 +224,33 @@ class _AppTransferConfirmSheetState extends State<AppTransferConfirmSheet> {
             await sl.get<AccountService>().getPending(account, 20);
         Map<String, PendingResponseItem> pendingBlocks = pr.blocks;
         for (String hash in pendingBlocks.keys) {
-          PendingResponseItem item = pendingBlocks[hash];
-          if (balanceItem.frontier != null) {
+          PendingResponseItem item = pendingBlocks[hash]!;
+          String? amount = item.amount;
+          if (amount == null) {
+            throw StateError("pending block has no amount");
+          }
+          String? frontier = balanceItem.frontier;
+          if (frontier != null) {
             ProcessResponse resp = await sl
                 .get<AccountService>()
                 .requestReceive(
                     AppWallet.defaultRepresentative,
-                    balanceItem.frontier,
-                    item.amount,
+                    frontier,
+                    amount,
                     hash,
                     account,
-                    balanceItem.privKey);
+                    privKey);
             if (resp.hash != null) {
               balanceItem.frontier = resp.hash;
-              totalTransferred += BigInt.parse(item.amount);
+              totalTransferred += BigInt.parse(amount);
             }
           } else {
             ProcessResponse resp = await sl
                 .get<AccountService>()
-                .requestOpen(item.amount, hash, account, balanceItem.privKey);
+                .requestOpen(amount, hash, account, privKey);
             if (resp.hash != null) {
               balanceItem.frontier = resp.hash;
-              totalTransferred += BigInt.parse(item.amount);
+              totalTransferred += BigInt.parse(amount);
             }
           }
           // Hack that waits for blocks to be confirmed
@@ -225,16 +258,21 @@ class _AppTransferConfirmSheetState extends State<AppTransferConfirmSheet> {
         }
         // Process send from this account
         resp = await sl.get<AccountService>().getAccountInfo(account);
+        String? sendFrontier = resp.frontier;
+        String? destination = state.wallet!.address;
+        if (sendFrontier == null || destination == null) {
+          throw StateError("sweep send has no frontier or destination");
+        }
         ProcessResponse sendResp = await sl.get<AccountService>().requestSend(
             AppWallet.defaultRepresentative,
-            resp.frontier,
-            resp.balance,
-            state.wallet.address,
+            sendFrontier,
+            resp.balance ?? "0",
+            destination,
             account,
-            balanceItem.privKey,
+            privKey,
             max: true);
         if (sendResp.hash != null) {
-          totalTransferred += BigInt.parse(balanceItem.balance);
+          totalTransferred += BigInt.parse(sweepBalance);
         }
       }
     } catch (e) {
@@ -250,41 +288,45 @@ class _AppTransferConfirmSheetState extends State<AppTransferConfirmSheet> {
     try {
       state.lockCallback();
       // Receive all new blocks to our own account
+      String? ownAddress = state.wallet!.address;
+      if (ownAddress == null) {
+        throw StateError("wallet has no address");
+      }
       PendingResponse pr = await sl
           .get<AccountService>()
-          .getPending(state.wallet.address, 20, includeActive: true);
+          .getPending(ownAddress, 20, includeActive: true);
       Map<String, PendingResponseItem> pendingBlocks = pr.blocks;
       for (String hash in pendingBlocks.keys) {
-        PendingResponseItem item = pendingBlocks[hash];
-        if (state.wallet.openBlock != null) {
+        PendingResponseItem item = pendingBlocks[hash]!;
+        String? amount = item.amount;
+        if (amount == null) {
+          throw StateError("pending block has no amount");
+        }
+        if (state.wallet!.openBlock != null) {
+          String? frontier = state.wallet!.frontier;
+          if (frontier == null) {
+            throw StateError("opened wallet has no frontier");
+          }
           ProcessResponse resp = await sl.get<AccountService>().requestReceive(
-              state.wallet.representative,
-              state.wallet.frontier,
-              item.amount,
+              state.wallet!.representative,
+              frontier,
+              amount,
               hash,
-              state.wallet.address,
-              StateContainer.of(context).selectedAccount.index < 0
-                  ? await sl.get<Vault>().getPrivateKey(
-                      StateContainer.of(context).selectedAccount.address)
-                  : NanoUtil.seedToPrivate(await sl.get<Vault>().getSeed(),
-                      StateContainer.of(context).selectedAccount.index));
+              ownAddress,
+              await _selectedAccountPrivateKey());
           if (resp.hash != null) {
-            state.wallet.frontier = resp.hash;
+            state.wallet!.frontier = resp.hash;
           }
         } else {
           ProcessResponse resp = await sl.get<AccountService>().requestOpen(
-              item.amount,
+              amount,
               hash,
-              state.wallet.address,
-              StateContainer.of(context).selectedAccount.index < 0
-                  ? await sl.get<Vault>().getPrivateKey(
-                      StateContainer.of(context).selectedAccount.address)
-                  : NanoUtil.seedToPrivate(await sl.get<Vault>().getSeed(),
-                      StateContainer.of(context).selectedAccount.index),
-              representative: state.wallet.representative);
+              ownAddress,
+              await _selectedAccountPrivateKey(),
+              representative: state.wallet!.representative);
           if (resp.hash != null) {
-            state.wallet.frontier = resp.hash;
-            state.wallet.openBlock = resp.hash;
+            state.wallet!.frontier = resp.hash;
+            state.wallet!.openBlock = resp.hash;
           }
         }
       }

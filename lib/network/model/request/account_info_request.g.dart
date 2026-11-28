@@ -8,12 +8,9 @@ part of 'account_info_request.dart';
 
 AccountInfoRequest _$AccountInfoRequestFromJson(Map<String, dynamic> json) =>
     AccountInfoRequest(
-      action: json['action'] as String,
+      action: json['action'] as String?,
       account: json['account'] as String,
     );
 
 Map<String, dynamic> _$AccountInfoRequestToJson(AccountInfoRequest instance) =>
-    <String, dynamic>{
-      'action': instance.action,
-      'account': instance.account,
-    };
+    <String, dynamic>{'action': instance.action, 'account': instance.account};

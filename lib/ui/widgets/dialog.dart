@@ -10,11 +10,11 @@ import 'package:kalium_wallet_flutter/util/caseconverter.dart';
 
 class AppDialogs {
   static void showConfirmDialog(
-      var context, var title, var content, var buttonText, Function onPressed,
-      {String cancelText}) {
-    if (cancelText == null) {
-      cancelText = AppLocalization.of(context).cancel.toUpperCase();
-    }
+      BuildContext context, String title, String content, String buttonText,
+      Function onPressed,
+      {String? cancelText}) {
+    final String cancelButtonText =
+        cancelText ?? AppLocalization.of(context).cancel.toUpperCase();
     showAppDialog(
       context: context,
       builder: (BuildContext context) {
@@ -32,7 +32,7 @@ class AppDialogs {
               child: Container(
                 constraints: BoxConstraints(maxWidth: 100),
                 child: Text(
-                  cancelText,
+                  cancelButtonText,
                   style: AppStyles.textStyleDialogButtonText(context),
                 ),
               ),
@@ -62,7 +62,8 @@ class AppDialogs {
     );
   }
 
-  static void showInfoDialog(var context, var title, var content) {
+  static void showInfoDialog(
+      BuildContext context, String title, String content) {
     showDialog(
       barrierColor: StateContainer.of(context).curTheme.barrier,
       context: context,
@@ -100,7 +101,7 @@ enum AnimationType {
 
 class AnimationLoadingOverlay extends ModalRoute<void> {
   AnimationType type;
-  Function onPoppedCallback;
+  Function? onPoppedCallback;
   Color barrier;
   Color barrierStronger;
 
@@ -127,16 +128,14 @@ class AnimationLoadingOverlay extends ModalRoute<void> {
   }
 
   @override
-  String get barrierLabel => null;
+  String? get barrierLabel => null;
 
   @override
   bool get maintainState => false;
 
   @override
   void didComplete(void result) {
-    if (this.onPoppedCallback != null) {
-      this.onPoppedCallback();
-    }
+    this.onPoppedCallback?.call();
     super.didComplete(result);
   }
 

@@ -16,6 +16,11 @@ class AppShareCard extends StatefulWidget {
 }
 
 class _AppShareCardState extends State<AppShareCard> {
+  static const int _qrVersion = 6;
+  static const int _qrModuleCount = 17 + 4 * _qrVersion;
+  // qr_flutter 4 rounds module size to 0.5px: paint whole-pixel modules, then scale
+  static const double _qrUnscaledModuleSize = 16.0;
+
   GlobalKey globalKey;
   Widget monkeySvg;
 
@@ -61,13 +66,19 @@ class _AppShareCardState extends State<AppShareCard> {
                     Center(
                       child: Container(
                         margin: EdgeInsets.only(top: 23.5),
-                        child: QrImage(
-                          padding: EdgeInsets.all(0.0),
-                          size: 45.5,
-                          data: StateContainer.of(context).wallet.address,
-                          version: 6,
-                          errorCorrectionLevel: QrErrorCorrectLevel.Q,
-                          gapless: false,
+                        child: SizedBox(
+                          width: 45.5,
+                          height: 45.5,
+                          child: FittedBox(
+                            child: QrImageView(
+                              padding: EdgeInsets.all(0.0),
+                              size: _qrModuleCount * _qrUnscaledModuleSize,
+                              data: StateContainer.of(context).wallet!.address!,
+                              version: _qrVersion,
+                              errorCorrectionLevel: QrErrorCorrectLevel.Q,
+                              gapless: true,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -143,8 +154,8 @@ class _AppShareCardState extends State<AppShareCard> {
                               // Primary part of the first row
                               TextSpan(
                                 text: StateContainer.of(context)
-                                    .wallet
-                                    .address
+                                    .wallet!
+                                    .address!
                                     .substring(0, 11),
                                 style: TextStyle(
                                   color: StateContainer.of(context)
@@ -158,8 +169,8 @@ class _AppShareCardState extends State<AppShareCard> {
                               ),
                               TextSpan(
                                 text: StateContainer.of(context)
-                                    .wallet
-                                    .address
+                                    .wallet!
+                                    .address!
                                     .substring(11, 16),
                                 style: TextStyle(
                                   color:
@@ -178,8 +189,8 @@ class _AppShareCardState extends State<AppShareCard> {
                         RichText(
                           text: TextSpan(
                             text: StateContainer.of(context)
-                                .wallet
-                                .address
+                                .wallet!
+                                .address!
                                 .substring(16, 32),
                             style: TextStyle(
                               color: StateContainer.of(context).curTheme.text,
@@ -195,8 +206,8 @@ class _AppShareCardState extends State<AppShareCard> {
                         RichText(
                           text: TextSpan(
                             text: StateContainer.of(context)
-                                .wallet
-                                .address
+                                .wallet!
+                                .address!
                                 .substring(32, 48),
                             style: TextStyle(
                               color: StateContainer.of(context).curTheme.text,
@@ -215,8 +226,8 @@ class _AppShareCardState extends State<AppShareCard> {
                               // Text colored part of the last row
                               TextSpan(
                                 text: StateContainer.of(context)
-                                    .wallet
-                                    .address
+                                    .wallet!
+                                    .address!
                                     .substring(48, 58),
                                 style: TextStyle(
                                   color:
@@ -230,8 +241,8 @@ class _AppShareCardState extends State<AppShareCard> {
                               // Primary colored part of the last row
                               TextSpan(
                                 text: StateContainer.of(context)
-                                    .wallet
-                                    .address
+                                    .wallet!
+                                    .address!
                                     .substring(58),
                                 style: TextStyle(
                                   color: StateContainer.of(context)

@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:auto_size_text/auto_size_text.dart';
-import 'package:barcode_scan/barcode_scan.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_nano_ffi/flutter_nano_ffi.dart';
@@ -21,13 +20,14 @@ import 'package:kalium_wallet_flutter/ui/widgets/app_text_field.dart';
 import 'package:kalium_wallet_flutter/ui/widgets/buttons.dart';
 import 'package:kalium_wallet_flutter/ui/widgets/flat_button.dart';
 import 'package:kalium_wallet_flutter/util/nanoutil.dart';
+import 'package:kalium_wallet_flutter/util/user_data_util.dart';
 import 'package:keyboard_avoider/keyboard_avoider.dart';
 import 'package:logger/logger.dart';
 
 class ImportExternalAccountSheet extends StatefulWidget {
   final Function accountAddedCallback;
 
-  ImportExternalAccountSheet({@required this.accountAddedCallback}) : super();
+  ImportExternalAccountSheet({required this.accountAddedCallback}) : super();
   _ImportExternalAccountSheetState createState() =>
       _ImportExternalAccountSheetState();
 }
@@ -56,11 +56,11 @@ class _ImportExternalAccountSheetState
   bool _seedIsValid = false;
   bool _showSeedError = false;
   bool _mnemonicIsValid = false;
-  String _mnemonicError;
+  String? _mnemonicError;
 
   void _importAdHocAccount() async {
     // Validations
-    int selectedIndex = _indexInputController.text.isEmpty
+    int? selectedIndex = _indexInputController.text.isEmpty
         ? 0
         : int.tryParse(_indexInputController.text);
     if (selectedIndex == null || selectedIndex < 0) {
@@ -245,20 +245,17 @@ class _ImportExternalAccountSheetState
                                     return;
                                   }
                                   // Scan QR for seed
-                                  sl.get<UIUtil>().cancelLockEvent();
-                                  BarcodeScanner.scan(StateContainer.of(context)
-                                          .curTheme
-                                          .qrScanTheme)
-                                      .then((result) {
-                                    if (result != null &&
-                                        NanoSeeds.isValidSeed(result)) {
+                                  UserDataUtil.scanQRCode().then((result) {
+                                    if (result == null) {
+                                      return;
+                                    }
+                                    if (NanoSeeds.isValidSeed(result)) {
                                       _seedInputController.text = result;
                                       setState(() {
                                         _seedIsValid = true;
                                       });
-                                    } else if (result != null &&
-                                        NanoMnemomics.validateMnemonic(
-                                            result.split(' '))) {
+                                    } else if (NanoMnemomics.validateMnemonic(
+                                        result.split(' '))) {
                                       _mnemonicController.text = result;
                                       _mnemonicFocusNode.unfocus();
                                       _seedInputFocusNode.unfocus();
@@ -287,18 +284,18 @@ class _ImportExternalAccountSheetState
                                     return;
                                   }
                                   Clipboard.getData("text/plain")
-                                      .then((ClipboardData data) {
-                                    if (data == null || data.text == null) {
+                                      .then((ClipboardData? data) {
+                                    String? text = data?.text;
+                                    if (text == null) {
                                       return;
-                                    } else if (NanoSeeds.isValidSeed(
-                                        data.text)) {
-                                      _seedInputController.text = data.text;
+                                    } else if (NanoSeeds.isValidSeed(text)) {
+                                      _seedInputController.text = text;
                                       setState(() {
                                         _seedIsValid = true;
                                       });
                                     } else if (NanoMnemomics.validateMnemonic(
-                                        data.text.split(' '))) {
-                                      _mnemonicController.text = data.text;
+                                        text.split(' '))) {
+                                      _mnemonicController.text = text;
                                       _mnemonicFocusNode.unfocus();
                                       _seedInputFocusNode.unfocus();
                                       setState(() {
@@ -359,20 +356,17 @@ class _ImportExternalAccountSheetState
                                     return;
                                   }
                                   // Scan QR for mnemonic
-                                  sl.get<UIUtil>().cancelLockEvent();
-                                  BarcodeScanner.scan(StateContainer.of(context)
-                                          .curTheme
-                                          .qrScanTheme)
-                                      .then((result) {
-                                    if (result != null &&
-                                        NanoMnemomics.validateMnemonic(
-                                            result.split(' '))) {
+                                  UserDataUtil.scanQRCode().then((result) {
+                                    if (result == null) {
+                                      return;
+                                    }
+                                    if (NanoMnemomics.validateMnemonic(
+                                        result.split(' '))) {
                                       _mnemonicController.text = result;
                                       setState(() {
                                         _mnemonicIsValid = true;
                                       });
-                                    } else if (result != null &&
-                                        NanoSeeds.isValidSeed(result)) {
+                                    } else if (NanoSeeds.isValidSeed(result)) {
                                       _seedInputController.text = result;
                                       _mnemonicFocusNode.unfocus();
                                       _seedInputFocusNode.unfocus();
@@ -402,18 +396,18 @@ class _ImportExternalAccountSheetState
                                     return;
                                   }
                                   Clipboard.getData("text/plain")
-                                      .then((ClipboardData data) {
-                                    if (data == null || data.text == null) {
+                                      .then((ClipboardData? data) {
+                                    String? text = data?.text;
+                                    if (text == null) {
                                       return;
                                     } else if (NanoMnemomics.validateMnemonic(
-                                        data.text.split(' '))) {
-                                      _mnemonicController.text = data.text;
+                                        text.split(' '))) {
+                                      _mnemonicController.text = text;
                                       setState(() {
                                         _mnemonicIsValid = true;
                                       });
-                                    } else if (NanoSeeds.isValidSeed(
-                                        data.text)) {
-                                      _seedInputController.text = data.text;
+                                    } else if (NanoSeeds.isValidSeed(text)) {
+                                      _seedInputController.text = text;
                                       _mnemonicFocusNode.unfocus();
                                       _seedInputFocusNode.unfocus();
                                       setState(() {
@@ -434,13 +428,14 @@ class _ImportExternalAccountSheetState
                                   ? AppStyles.textStyleParagraphPrimary(context)
                                   : AppStyles.textStyleParagraph(context),
                               onChanged: (text) {
+                                String? mnemonicError = _mnemonicError;
                                 if (text.length < 3) {
                                   setState(() {
                                     _mnemonicError = null;
                                   });
-                                } else if (_mnemonicError != null) {
+                                } else if (mnemonicError != null) {
                                   if (!text
-                                      .contains(_mnemonicError.split(' ')[0])) {
+                                      .contains(mnemonicError.split(' ')[0])) {
                                     setState(() {
                                       _mnemonicError = null;
                                     });
@@ -495,9 +490,7 @@ class _ImportExternalAccountSheetState
                       ),
                       child: Text(
                           !_seedMode
-                              ? _mnemonicError == null
-                                  ? ""
-                                  : _mnemonicError
+                              ? _mnemonicError ?? ""
                               : _showSeedError
                                   ? AppLocalization.of(context).seedInvalid
                                   : "",

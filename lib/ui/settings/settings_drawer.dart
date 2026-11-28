@@ -8,9 +8,9 @@ import 'package:kalium_wallet_flutter/ui/widgets/app_simpledialog.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:kalium_wallet_flutter/ui/widgets/flat_button.dart';
 import 'package:kalium_wallet_flutter/ui/widgets/sheet_util.dart';
-import 'package:kalium_wallet_flutter/util/yellowspyglass/api.dart';
+import 'package:kalium_wallet_flutter/util/spyglass/api.dart';
 import 'package:logger/logger.dart';
-import 'package:package_info/package_info.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:kalium_wallet_flutter/appstate_container.dart';
 import 'package:kalium_wallet_flutter/localization.dart';
@@ -51,10 +51,10 @@ class SettingsSheet extends StatefulWidget {
 
 class _SettingsSheetState extends State<SettingsSheet>
     with TickerProviderStateMixin, WidgetsBindingObserver {
-  AnimationController _controller;
-  Animation<Offset> _offsetFloat;
-  AnimationController _securityController;
-  Animation<Offset> _securityOffsetFloat;
+  late AnimationController _controller;
+  late Animation<Offset> _offsetFloat;
+  late AnimationController _securityController;
+  late Animation<Offset> _securityOffsetFloat;
 
   String versionString = "";
 
@@ -69,11 +69,9 @@ class _SettingsSheetState extends State<SettingsSheet>
       LockTimeoutSetting(LockTimeoutOption.ONE);
   ThemeSetting _curThemeSetting = ThemeSetting(ThemeOptions.KALIUM);
 
-  bool _contactsOpen;
-  bool _securityOpen;
-  bool _loadingAccounts;
-
-  bool notNull(Object o) => o != null;
+  late bool _contactsOpen;
+  late bool _securityOpen;
+  late bool _loadingAccounts;
 
   // Called if transfer fails
   void transferError() {
@@ -155,8 +153,8 @@ class _SettingsSheetState extends State<SettingsSheet>
     });
   }
 
-  StreamSubscription<TransferConfirmEvent> _transferConfirmSub;
-  StreamSubscription<TransferCompleteEvent> _transferCompleteKalSub;
+  late StreamSubscription<TransferConfirmEvent> _transferConfirmSub;
+  late StreamSubscription<TransferCompleteEvent> _transferCompleteKalSub;
 
   void _registerBus() {
     // Ready to go to transfer confirm
@@ -182,12 +180,8 @@ class _SettingsSheetState extends State<SettingsSheet>
   }
 
   void _destroyBus() {
-    if (_transferConfirmSub != null) {
-      _transferConfirmSub.cancel();
-    }
-    if (_transferCompleteKalSub != null) {
-      _transferCompleteKalSub.cancel();
-    }
+    _transferConfirmSub.cancel();
+    _transferCompleteKalSub.cancel();
   }
 
   @override
@@ -271,6 +265,8 @@ class _SettingsSheetState extends State<SettingsSheet>
           });
         });
         break;
+      case null:
+        break;
     }
   }
 
@@ -320,7 +316,7 @@ class _SettingsSheetState extends State<SettingsSheet>
           });
           FirebaseMessaging.instance.requestPermission();
           try {
-            String fcmToken = await FirebaseMessaging.instance.getToken();
+            String? fcmToken = await FirebaseMessaging.instance.getToken();
             EventTaxiImpl.singleton().fire(FcmUpdateEvent(token: fcmToken));
           } catch (e) {}
         });
@@ -335,10 +331,12 @@ class _SettingsSheetState extends State<SettingsSheet>
                 NotificationSetting(NotificationOptions.OFF);
           });
           try {
-            String fcmToken = await FirebaseMessaging.instance.getToken();
+            String? fcmToken = await FirebaseMessaging.instance.getToken();
             EventTaxiImpl.singleton().fire(FcmUpdateEvent(token: fcmToken));
           } catch (e) {}
         });
+        break;
+      case null:
         break;
     }
   }
@@ -395,11 +393,13 @@ class _SettingsSheetState extends State<SettingsSheet>
           });
         });
         break;
+      case null:
+        break;
     }
   }
 
   List<Widget> _buildCurrencyOptions() {
-    List<Widget> ret = new List();
+    List<Widget> ret = [];
     AvailableCurrencyEnum.values.forEach((AvailableCurrencyEnum value) {
       ret.add(SimpleDialogOption(
         onPressed: () {
@@ -418,7 +418,7 @@ class _SettingsSheetState extends State<SettingsSheet>
   }
 
   Future<void> _currencyDialog() async {
-    AvailableCurrencyEnum selection =
+    AvailableCurrencyEnum? selection =
         await showAppDialog<AvailableCurrencyEnum>(
             context: context,
             builder: (BuildContext context) {
@@ -433,6 +433,7 @@ class _SettingsSheetState extends State<SettingsSheet>
                 children: _buildCurrencyOptions(),
               );
             });
+    if (selection == null) return;
     sl
         .get<SharedPrefsUtil>()
         .setCurrency(AvailableCurrency(selection))
@@ -447,7 +448,7 @@ class _SettingsSheetState extends State<SettingsSheet>
   }
 
   List<Widget> _buildLanguageOptions() {
-    List<Widget> ret = new List();
+    List<Widget> ret = [];
     AvailableLanguage.values.forEach((AvailableLanguage value) {
       ret.add(SimpleDialogOption(
         onPressed: () {
@@ -466,7 +467,7 @@ class _SettingsSheetState extends State<SettingsSheet>
   }
 
   Future<void> _languageDialog() async {
-    AvailableLanguage selection = await showAppDialog<AvailableLanguage>(
+    AvailableLanguage? selection = await showAppDialog<AvailableLanguage>(
         context: context,
         builder: (BuildContext context) {
           return AppSimpleDialog(
@@ -480,6 +481,7 @@ class _SettingsSheetState extends State<SettingsSheet>
             children: _buildLanguageOptions(),
           );
         });
+    if (selection == null) return;
     sl
         .get<SharedPrefsUtil>()
         .setLanguage(LanguageSetting(selection))
@@ -493,7 +495,7 @@ class _SettingsSheetState extends State<SettingsSheet>
   }
 
   List<Widget> _buildExplorerOptions() {
-    List<Widget> ret = new List();
+    List<Widget> ret = [];
     AvailableBlockExplorerEnum.values
         .forEach((AvailableBlockExplorerEnum value) {
       ret.add(SimpleDialogOption(
@@ -513,7 +515,7 @@ class _SettingsSheetState extends State<SettingsSheet>
   }
 
   Future<void> _explorerDialog() async {
-    AvailableBlockExplorerEnum selection =
+    AvailableBlockExplorerEnum? selection =
         await showAppDialog<AvailableBlockExplorerEnum>(
             context: context,
             builder: (BuildContext context) {
@@ -528,6 +530,7 @@ class _SettingsSheetState extends State<SettingsSheet>
                 children: _buildExplorerOptions(),
               );
             });
+    if (selection == null) return;
     sl
         .get<SharedPrefsUtil>()
         .setBlockExplorer(AvailableBlockExplorer(selection))
@@ -542,7 +545,7 @@ class _SettingsSheetState extends State<SettingsSheet>
   }
 
   List<Widget> _buildLockTimeoutOptions() {
-    List<Widget> ret = new List();
+    List<Widget> ret = [];
     LockTimeoutOption.values.forEach((LockTimeoutOption value) {
       ret.add(SimpleDialogOption(
         onPressed: () {
@@ -561,7 +564,7 @@ class _SettingsSheetState extends State<SettingsSheet>
   }
 
   Future<void> _lockTimeoutDialog() async {
-    LockTimeoutOption selection = await showAppDialog<LockTimeoutOption>(
+    LockTimeoutOption? selection = await showAppDialog<LockTimeoutOption>(
         context: context,
         builder: (BuildContext context) {
           return AppSimpleDialog(
@@ -575,6 +578,7 @@ class _SettingsSheetState extends State<SettingsSheet>
             children: _buildLockTimeoutOptions(),
           );
         });
+    if (selection == null) return;
     sl
         .get<SharedPrefsUtil>()
         .setLockTimeout(LockTimeoutSetting(selection))
@@ -593,7 +597,7 @@ class _SettingsSheetState extends State<SettingsSheet>
   }
 
   List<Widget> _buildThemeOptions() {
-    List<Widget> ret = new List();
+    List<Widget> ret = [];
     ThemeOptions.values.forEach((ThemeOptions value) {
       ret.add(SimpleDialogOption(
         onPressed: () {
@@ -612,7 +616,7 @@ class _SettingsSheetState extends State<SettingsSheet>
   }
 
   Future<void> _themeDialog() async {
-    ThemeOptions selection = await showAppDialog<ThemeOptions>(
+    ThemeOptions? selection = await showAppDialog<ThemeOptions>(
         context: context,
         builder: (BuildContext context) {
           return AppSimpleDialog(
@@ -626,6 +630,7 @@ class _SettingsSheetState extends State<SettingsSheet>
             children: _buildThemeOptions(),
           );
         });
+    if (selection == null) return;
     if (_curThemeSetting != ThemeSetting(selection)) {
       sl
           .get<SharedPrefsUtil>()
@@ -732,8 +737,9 @@ class _SettingsSheetState extends State<SettingsSheet>
                                   child: MonkeyWidget(
                                     size: smallScreen(context) ? 55 : 70,
                                     address: StateContainer.of(context)
-                                        .wallet
-                                        .address,
+                                            .wallet!
+                                            .address ??
+                                        "",
                                   )),
                             ),
                             Center(
@@ -779,8 +785,9 @@ class _SettingsSheetState extends State<SettingsSheet>
                                           child: MonkeyWidget(
                                               address:
                                                   StateContainer.of(context)
-                                                      .recentLast
-                                                      .address,
+                                                          .recentLast!
+                                                          .address ??
+                                                      "",
                                               size: 48)),
                                       Center(
                                         child: Container(
@@ -793,14 +800,14 @@ class _SettingsSheetState extends State<SettingsSheet>
                                                   .get<DBHelper>()
                                                   .changeAccount(
                                                       StateContainer.of(context)
-                                                          .recentLast)
+                                                          .recentLast!)
                                                   .then((_) {
                                                 EventTaxiImpl.singleton().fire(
                                                     AccountChangedEvent(
                                                         account:
                                                             StateContainer.of(
                                                                     context)
-                                                                .recentLast,
+                                                                .recentLast!,
                                                         delayPop: true));
                                               });
                                             },
@@ -837,8 +844,9 @@ class _SettingsSheetState extends State<SettingsSheet>
                                           child: MonkeyWidget(
                                               address:
                                                   StateContainer.of(context)
-                                                      .recentSecondLast
-                                                      .address,
+                                                          .recentSecondLast!
+                                                          .address ??
+                                                      "",
                                               size: 48)),
                                       Center(
                                         child: Container(
@@ -851,13 +859,13 @@ class _SettingsSheetState extends State<SettingsSheet>
                                                   .get<DBHelper>()
                                                   .changeAccount(
                                                       StateContainer.of(context)
-                                                          .recentSecondLast)
+                                                          .recentSecondLast!)
                                                   .then((_) {
                                                 EventTaxiImpl.singleton().fire(
                                                     AccountChangedEvent(
                                                         account: StateContainer
                                                                 .of(context)
-                                                            .recentSecondLast,
+                                                            .recentSecondLast!,
                                                         delayPop: true));
                                               });
                                             },
@@ -971,9 +979,10 @@ class _SettingsSheetState extends State<SettingsSheet>
                           Container(
                             child: Text(
                               StateContainer.of(context)
-                                  ?.wallet
-                                  ?.address
-                                  ?.substring(0, 11),
+                                      .wallet
+                                      ?.address
+                                      ?.substring(0, 11) ??
+                                  "",
                               style: TextStyle(
                                 fontFamily: "OverpassMono",
                                 fontWeight: FontWeight.w100,
@@ -1151,7 +1160,7 @@ class _SettingsSheetState extends State<SettingsSheet>
                       new AppChangeRepresentativeSheet()
                           .mainBottomSheet(context);
                       if (!StateContainer.of(context).representativeUpdated) {
-                        YellowSpyglassAPI.getVerifiedNodes().then((result) {
+                        SpyglassAPI.getVerifiedNodes().then((result) {
                           if (result != null) {
                             StateContainer.of(context)
                                 .updateRepresentativeNodes(result);
@@ -1167,8 +1176,9 @@ class _SettingsSheetState extends State<SettingsSheet>
                         context,
                         AppLocalization.of(context).shareKalium,
                         AppIcons.share, onPressed: () {
-                      Share.share(AppLocalization.of(context).shareKaliumText +
-                          " https://kalium.banano.cc");
+                      SharePlus.instance.share(ShareParams(
+                          text: AppLocalization.of(context).shareKaliumText +
+                              " https://kalium.banano.cc"));
                     }),
                     Divider(
                       height: 2,
@@ -1199,7 +1209,7 @@ class _SettingsSheetState extends State<SettingsSheet>
                               .setNotificationsOn(false)
                               .then((_) async {
                             try {
-                              String fcmToken =
+                              String? fcmToken =
                                   await FirebaseMessaging.instance.getToken();
                               EventTaxiImpl.singleton()
                                   .fire(FcmUpdateEvent(token: fcmToken));
@@ -1263,7 +1273,7 @@ class _SettingsSheetState extends State<SettingsSheet>
                         ],
                       ),
                     ),
-                  ].where(notNull).toList(),
+                  ],
                 ),
                 //List Top Gradient End
                 Align(
@@ -1366,20 +1376,18 @@ class _SettingsSheetState extends State<SettingsSheet>
                                   StateContainer.of(context).curTheme.text60)),
                     ),
                     // Authentication Method
-                    _hasBiometrics
-                        ? Divider(
-                            height: 2,
-                            color: StateContainer.of(context).curTheme.text15,
-                          )
-                        : null,
-                    _hasBiometrics
-                        ? AppSettings.buildSettingsListItemDoubleLine(
-                            context,
-                            AppLocalization.of(context).authMethod,
-                            _curAuthMethod,
-                            AppIcons.fingerprint,
-                            _authMethodDialog)
-                        : null,
+                    if (_hasBiometrics)
+                      Divider(
+                        height: 2,
+                        color: StateContainer.of(context).curTheme.text15,
+                      ),
+                    if (_hasBiometrics)
+                      AppSettings.buildSettingsListItemDoubleLine(
+                          context,
+                          AppLocalization.of(context).authMethod,
+                          _curAuthMethod,
+                          AppIcons.fingerprint,
+                          _authMethodDialog),
                     // Authenticate on Launch
                     Divider(
                       height: 2,
@@ -1408,7 +1416,7 @@ class _SettingsSheetState extends State<SettingsSheet>
                       height: 2,
                       color: StateContainer.of(context).curTheme.text15,
                     ),
-                  ].where(notNull).toList(),
+                  ],
                 ),
                 //List Top Gradient End
                 Align(
@@ -1438,8 +1446,9 @@ class _SettingsSheetState extends State<SettingsSheet>
 
   Future<void> authenticateWithPin() async {
     // PIN Authentication
-    String expectedPin = await sl.get<Vault>().getPin();
-    bool auth = await Navigator.of(context)
+    String? expectedPin = await sl.get<Vault>().getPin();
+    if (expectedPin == null) return;
+    bool? auth = await Navigator.of(context)
         .push(MaterialPageRoute(builder: (BuildContext context) {
       return new PinScreen(
         PinOverlayType.ENTER_PIN,

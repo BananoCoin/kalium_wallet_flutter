@@ -14,7 +14,9 @@ class Vault {
   static const String seedKey = 'fkalium_seed';
   static const String encryptionKey = 'fkalium_secret_phrase';
   static const String pinKey = 'fkalium_pin';
-  final FlutterSecureStorage secureStorage = new FlutterSecureStorage();
+  // v10 defaults resetOnError to true, which erases the seed on any keystore error
+  final FlutterSecureStorage secureStorage = new FlutterSecureStorage(
+      aOptions: AndroidOptions(resetOnError: false, migrateWithBackup: true));
 
   Future<bool> legacy() async {
     return await sl.get<SharedPrefsUtil>().useLegacyStorage();
@@ -30,7 +32,7 @@ class Vault {
     return value;
   }
 
-  Future<String> _read(String key, {String defaultValue}) async {
+  Future<String?> _read(String key, {String? defaultValue}) async {
     if (await legacy()) {
       return await getEncrypted(key);
     }
@@ -55,7 +57,7 @@ class Vault {
   }
 
   // Specific keys
-  Future<String> getSeed() async {
+  Future<String?> getSeed() async {
     return await _read(seedKey);
   }
 
@@ -71,7 +73,7 @@ class Vault {
     return await secureStorage.delete(key: seedKey);
   }
 
-  Future<String> getPrivateKey(String address) async {
+  Future<String?> getPrivateKey(String address) async {
     return await _read("fklaium_p_$address");
   }
 
@@ -87,7 +89,7 @@ class Vault {
     return await secureStorage.delete(key: "fklaium_p_$address");
   }
 
-  Future<String> getEncryptionPhrase() async {
+  Future<String?> getEncryptionPhrase() async {
     return await _read(encryptionKey);
   }
 
@@ -103,7 +105,7 @@ class Vault {
     return await secureStorage.delete(key: encryptionKey);
   }
 
-  Future<String> getPin() async {
+  Future<String?> getPin() async {
     return await _read(pinKey);
   }
 
@@ -121,8 +123,8 @@ class Vault {
 
   // For encrypted data
   Future<void> setEncrypted(String key, String value) async {
-    String secret = await getSecret();
-    if (secret == null) return null;
+    String? secret = await getSecret();
+    if (secret == null) return;
     // Decrypt and return
     Salsa20Encryptor encrypter = new Salsa20Encryptor(
         secret.substring(0, secret.length - 8),
@@ -132,22 +134,22 @@ class Vault {
     prefs.setString(key, encrypter.encrypt(value));
   }
 
-  Future<String> getEncrypted(String key) async {
-    String secret = await getSecret();
+  Future<String?> getEncrypted(String key) async {
+    String? secret = await getSecret();
     if (secret == null) return null;
     // Decrypt and return
     Salsa20Encryptor encrypter = new Salsa20Encryptor(
         secret.substring(0, secret.length - 8),
         secret.substring(secret.length - 8));
     SharedPreferences prefs = await SharedPreferences.getInstance();
-    String encrypted = prefs.get(key);
+    String? encrypted = prefs.getString(key);
     if (encrypted == null) return null;
     return encrypter.decrypt(encrypted);
   }
 
   static const _channel = const MethodChannel('fappchannel');
 
-  Future<String> getSecret() async {
+  Future<String?> getSecret() async {
     return await _channel.invokeMethod('getSecret');
   }
 }

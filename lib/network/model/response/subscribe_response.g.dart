@@ -8,19 +8,19 @@ part of 'subscribe_response.dart';
 
 SubscribeResponse _$SubscribeResponseFromJson(Map<String, dynamic> json) =>
     SubscribeResponse()
-      ..frontier = json['frontier'] as String
-      ..openBlock = json['open_block'] as String
-      ..representativeBlock = json['representative_block'] as String
-      ..representative = json['representative'] as String
-      ..balance = json['balance'] as String
-      ..blockCount = _toInt(json['block_count'] as String)
-      ..pending = json['pending'] as String
-      ..uuid = json['uuid'] as String
+      ..frontier = json['frontier'] as String?
+      ..openBlock = json['open_block'] as String?
+      ..representativeBlock = json['representative_block'] as String?
+      ..representative = json['representative'] as String?
+      ..balance = json['balance'] as String?
+      ..blockCount = _toInt(json['block_count'] as String?)
+      ..pending = json['pending'] as String?
+      ..uuid = json['uuid'] as String?
       ..price = _toDouble(json['price'])
       ..btcPrice = _toDouble(json['btc'])
       ..nanoPrice = _toDouble(json['nano'])
-      ..pendingCount = json['pending_count'] as int
-      ..confirmationHeight = _toInt(json['confirmation_height'] as String);
+      ..pendingCount = (json['pending_count'] as num?)?.toInt()
+      ..confirmationHeight = _toInt(json['confirmation_height'] as String?);
 
 Map<String, dynamic> _$SubscribeResponseToJson(SubscribeResponse instance) =>
     <String, dynamic>{

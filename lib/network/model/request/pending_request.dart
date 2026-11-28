@@ -19,12 +19,12 @@ class PendingRequest extends BaseRequest {
   int count;
 
   @JsonKey(name:"threshold", includeIfNull: false)
-  String threshold;
+  String? threshold;
 
   @JsonKey(name:"include_active")
   bool includeActive;
 
-  PendingRequest({this.action = Actions.PENDING, this.account, this.source = true, this.count, this.threshold, this.includeActive = true});
+  PendingRequest({this.action = Actions.PENDING, required this.account, this.source = true, required this.count, this.threshold, this.includeActive = true});
 
   factory PendingRequest.fromJson(Map<String, dynamic> json) => _$PendingRequestFromJson(json);
   Map<String, dynamic> toJson() => _$PendingRequestToJson(this);

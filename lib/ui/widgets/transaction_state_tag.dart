@@ -6,9 +6,9 @@ import 'package:kalium_wallet_flutter/styles.dart';
 enum TransactionStateOptions { UNCONFIRMED, CONFIRMED }
 
 class TransactionStateTag extends StatelessWidget {
-  final TransactionStateOptions transactionState;
+  final TransactionStateOptions? transactionState;
 
-  TransactionStateTag({Key key, this.transactionState}) : super(key: key);
+  TransactionStateTag({Key? key, this.transactionState}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {

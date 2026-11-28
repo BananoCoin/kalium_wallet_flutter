@@ -39,9 +39,7 @@ class SharedPrefsUtil {
   static const String pin_lock_until = 'fkalium_lock_duraton';
   // For certain keystore incompatible androids
   static const String use_legacy_storage = 'fkalium_legacy_storage';
-  // Caching yellowspyglass API response
-  static const String yellowspyglass_api_cache =
-      'fkalium_yellowspyglass_api_cache';
+  static const String representatives_cache = 'fkalium_spyglass_scores_cache';
 
   // For plain-text data
   Future<void> set(String key, value) async {
@@ -62,18 +60,18 @@ class SharedPrefsUtil {
     return await sharedPreferences.get(key) ?? defaultValue;
   }
 
-  Future<String> getYellowSpyglassAPICache() async {
-    return await get(yellowspyglass_api_cache, defaultValue: null);
+  Future<String?> getRepresentativesCache() async {
+    return await get(representatives_cache, defaultValue: null);
   }
 
-  Future<void> setYellowSpyglassAPICache(String data) async {
-    await set(yellowspyglass_api_cache, data);
+  Future<void> setRepresentativesCache(String data) async {
+    await set(representatives_cache, data);
   }
 
   // For encrypted data
   Future<void> setEncrypted(String key, String value) async {
     // Retrieve/Generate encryption password
-    String secret = await sl.get<Vault>().getEncryptionPhrase();
+    String? secret = await sl.get<Vault>().getEncryptionPhrase();
     if (secret == null) {
       secret = Salsa20Encryptor.generateEncryptionSecret(16) +
           ":" +
@@ -87,14 +85,14 @@ class SharedPrefsUtil {
     prefs.setString(key, encrypter.encrypt(value));
   }
 
-  Future<String> getEncrypted(String key) async {
-    String secret = await sl.get<Vault>().getEncryptionPhrase();
+  Future<String?> getEncrypted(String key) async {
+    String? secret = await sl.get<Vault>().getEncryptionPhrase();
     if (secret == null) return null;
     // Decrypt and return
     Salsa20Encryptor encrypter =
         new Salsa20Encryptor(secret.split(":")[0], secret.split(":")[1]);
     SharedPreferences prefs = await SharedPreferences.getInstance();
-    String encrypted = prefs.get(key);
+    String? encrypted = prefs.getString(key);
     if (encrypted == null) return null;
     return encrypter.decrypt(encrypted);
   }
@@ -128,7 +126,7 @@ class SharedPrefsUtil {
     return await setEncrypted(app_uuid_key, uuid);
   }
 
-  Future<String> getUuid() async {
+  Future<String?> getUuid() async {
     return await getEncrypted(app_uuid_key);
   }
 
@@ -295,8 +293,8 @@ class SharedPrefsUtil {
     }
   }
 
-  Future<DateTime> getLockDate() async {
-    String lockDateStr = await get(pin_lock_until);
+  Future<DateTime?> getLockDate() async {
+    String? lockDateStr = await get(pin_lock_until);
     if (lockDateStr == null) {
       return null;
     }

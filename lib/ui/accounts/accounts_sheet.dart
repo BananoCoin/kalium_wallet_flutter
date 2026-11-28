@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 
@@ -47,7 +48,7 @@ class AppAccountsSheet {
 class AppAccountsWidget extends StatefulWidget {
   final List<Account> accounts;
 
-  AppAccountsWidget({Key key, @required this.accounts}) : super(key: key);
+  AppAccountsWidget({Key? key, required this.accounts}) : super(key: key);
 
   @override
   _AppAccountsWidgetState createState() => _AppAccountsWidgetState();
@@ -57,18 +58,16 @@ class _AppAccountsWidgetState extends State<AppAccountsWidget> {
   static const int MAX_ACCOUNTS = 250;
   final GlobalKey expandedKey = GlobalKey();
 
-  bool _addingAccount;
+  bool _addingAccount = false;
   ScrollController _scrollController = new ScrollController();
 
-  StreamSubscription<AccountModifiedEvent> _accountModifiedSub;
-  bool _accountIsChanging;
+  late StreamSubscription<AccountModifiedEvent> _accountModifiedSub;
+  bool _accountIsChanging = false;
 
   @override
   void initState() {
     super.initState();
     _registerBus();
-    this._addingAccount = false;
-    this._accountIsChanging = false;
   }
 
   @override
@@ -109,7 +108,7 @@ class _AppAccountsWidgetState extends State<AppAccountsWidget> {
               int indexCompare = a.index.compareTo(b.index);
               if (indexCompare != 0) return indexCompare;
               // Sort by ID
-              return a.id.compareTo(b.id);
+              return a.id!.compareTo(b.id!);
             } else if (a.index < 0 && b.index >= 0) {
               // a should come after b
               return 1;
@@ -124,9 +123,7 @@ class _AppAccountsWidgetState extends State<AppAccountsWidget> {
   }
 
   void _destroyBus() {
-    if (_accountModifiedSub != null) {
-      _accountModifiedSub.cancel();
-    }
+    _accountModifiedSub.cancel();
   }
 
   void _externalAccountAdded(Account newAccount) {
@@ -141,7 +138,7 @@ class _AppAccountsWidgetState extends State<AppAccountsWidget> {
           int indexCompare = a.index.compareTo(b.index);
           if (indexCompare != 0) return indexCompare;
           // Sort by ID
-          return a.id.compareTo(b.id);
+          return a.id!.compareTo(b.id!);
         } else if (a.index < 0 && b.index >= 0) {
           // a should come after b
           return 1;
@@ -152,7 +149,8 @@ class _AppAccountsWidgetState extends State<AppAccountsWidget> {
       });
       // Scroll if list is full
       if (expandedKey.currentContext != null) {
-        RenderBox box = expandedKey.currentContext.findRenderObject();
+        RenderBox box =
+            expandedKey.currentContext!.findRenderObject() as RenderBox;
         if (widget.accounts.length * (smallScreen(context) ? 72.0 : 87.0) >=
             box.size.height) {
           _scrollController.animateTo(
@@ -175,10 +173,11 @@ class _AppAccountsWidgetState extends State<AppAccountsWidget> {
 
   Future<void> _requestBalances(
       BuildContext context, List<Account> accounts) async {
-    List<String> addresses = List();
+    List<String> addresses = [];
     accounts.forEach((account) {
-      if (account.address != null) {
-        addresses.add(account.address);
+      String? address = account.address;
+      if (address != null) {
+        addresses.add(address);
       }
     });
     try {
@@ -195,9 +194,12 @@ class _AppAccountsWidgetState extends State<AppAccountsWidget> {
     // Handle balances event
     widget.accounts.forEach((account) {
       resp.balances.forEach((address, balance) {
-        String combinedBalance = (BigInt.tryParse(balance.balance) +
-                BigInt.tryParse(balance.pending))
-            .toString();
+        BigInt? confirmed = BigInt.tryParse(balance.balance ?? "");
+        BigInt? pending = BigInt.tryParse(balance.pending ?? "");
+        if (confirmed == null || pending == null) {
+          return;
+        }
+        String combinedBalance = (confirmed + pending).toString();
         if (account.address == address && combinedBalance != account.balance) {
           sl.get<DBHelper>().updateAccountBalance(account, combinedBalance);
           setState(() {
@@ -390,7 +392,7 @@ class _AppAccountsWidgetState extends State<AppAccountsWidget> {
                                       if (indexCompare != 0)
                                         return indexCompare;
                                       // Sort by ID
-                                      return a.id.compareTo(b.id);
+                                      return a.id!.compareTo(b.id!);
                                     } else if (a.index < 0 && b.index >= 0) {
                                       // a should come after b
                                       return 1;
@@ -401,8 +403,9 @@ class _AppAccountsWidgetState extends State<AppAccountsWidget> {
                                   });
                                   // Scroll if list is full
                                   if (expandedKey.currentContext != null) {
-                                    RenderBox box = expandedKey.currentContext
-                                        .findRenderObject();
+                                    RenderBox box = expandedKey
+                                        .currentContext!
+                                        .findRenderObject() as RenderBox;
                                     if (widget.accounts.length *
                                             (smallScreen(context)
                                                 ? 72.0
@@ -494,14 +497,22 @@ class _AppAccountsWidgetState extends State<AppAccountsWidget> {
 
   Widget _buildAccountListItem(
       BuildContext context, Account account, StateSetter setState) {
+    final String address = account.address!;
+    final String? balance = account.balance;
+    final List<Widget> actions =
+        _getSlideActionsForAccount(context, account, setState);
     var isImportedAccount = account.index == -1;
 
     var innerContainerWidth = MediaQuery.of(context).size.width - 112;
 
     return Slidable(
-      secondaryActions: _getSlideActionsForAccount(context, account, setState),
-      actionExtentRatio: 0.24,
-      actionPane: SlidableStrechActionPane(),
+      useTextDirection: false,
+      dragStartBehavior: DragStartBehavior.start,
+      endActionPane: ActionPane(
+        extentRatio: 0.24 * actions.length,
+        motion: StretchMotion(),
+        children: actions,
+      ),
       child: FlatButton(
           highlightColor: StateContainer.of(context).curTheme.text15,
           splashColor: StateContainer.of(context).curTheme.text15,
@@ -550,7 +561,7 @@ class _AppAccountsWidgetState extends State<AppAccountsWidget> {
                         // Account Icon
                         MonkeyWidget(
                             size: smallScreen(context) ? 55 : 70,
-                            address: account.address),
+                            address: address),
                         // Account name and address
                         Container(
                           padding: EdgeInsetsDirectional.only(
@@ -579,7 +590,7 @@ class _AppAccountsWidgetState extends State<AppAccountsWidget> {
                               ),
                               // Account address
                               AutoSizeText(
-                                account.address.substring(0, 11) + "...",
+                                address.substring(0, 11) + "...",
                                 style: TextStyle(
                                   fontFamily: "OverpassMono",
                                   fontWeight: FontWeight.w100,
@@ -651,12 +662,11 @@ class _AppAccountsWidgetState extends State<AppAccountsWidget> {
                             ),
                             // Main balance text
                             TextSpan(
-                              text: account.balance != null && !account.selected
-                                  ? NumberUtil.getRawAsUsableString(
-                                      account.balance)
+                              text: balance != null && !account.selected
+                                  ? NumberUtil.getRawAsUsableString(balance)
                                   : account.selected
                                       ? StateContainer.of(context)
-                                          .wallet
+                                          .wallet!
                                           .getAccountBalanceDisplay()
                                       : "",
                               style: TextStyle(
@@ -686,8 +696,9 @@ class _AppAccountsWidgetState extends State<AppAccountsWidget> {
   List<Widget> _getSlideActionsForAccount(
       BuildContext context, Account account, StateSetter setState) {
     var isImportedAccount = account.index == -1;
-    List<Widget> _actions = List();
-    _actions.add(SlideAction(
+    List<Widget> _actions = [];
+    _actions.add(CustomSlidableAction(
+        backgroundColor: Colors.transparent,
         child: Container(
           margin: EdgeInsetsDirectional.only(start: 2, top: 1, bottom: 1),
           constraints: BoxConstraints.expand(),
@@ -699,11 +710,12 @@ class _AppAccountsWidgetState extends State<AppAccountsWidget> {
             color: StateContainer.of(context).curTheme.backgroundDark,
           ),
         ),
-        onTap: () {
+        onPressed: (_) {
           AccountDetailsSheet(account).mainBottomSheet(context);
         }));
     if (account.index > 0 || isImportedAccount) {
-      _actions.add(SlideAction(
+      _actions.add(CustomSlidableAction(
+          backgroundColor: Colors.transparent,
           child: Container(
             margin: EdgeInsetsDirectional.only(start: 2, top: 1, bottom: 1),
             constraints: BoxConstraints.expand(),
@@ -715,7 +727,7 @@ class _AppAccountsWidgetState extends State<AppAccountsWidget> {
               color: StateContainer.of(context).curTheme.backgroundDark,
             ),
           ),
-          onTap: () {
+          onPressed: (_) {
             AppDialogs.showConfirmDialog(
                 context,
                 isImportedAccount

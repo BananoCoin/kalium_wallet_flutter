@@ -22,10 +22,8 @@ class AvatarPage extends StatefulWidget {
 class _AvatarPageState extends State<AvatarPage>
     with SingleTickerProviderStateMixin {
   var _scaffoldKey = new GlobalKey<ScaffoldState>();
-  AnimationController _controller;
-  Animation<Color> bgColorAnimation;
-  Animation<Offset> offsetTween;
-  bool hasEnoughFunds;
+  late AnimationController _controller;
+  Animation<Offset>? offsetTween;
   @override
   void initState() {
     super.initState();
@@ -38,13 +36,13 @@ class _AvatarPageState extends State<AvatarPage>
 
   @override
   dispose() {
-    _controller?.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    bgColorAnimation = ColorTween(
+    final Animation<Color?> bgColorAnimation = ColorTween(
       begin: Colors.transparent,
       end: StateContainer.of(context).curTheme.barrier,
     ).animate(CurvedAnimation(

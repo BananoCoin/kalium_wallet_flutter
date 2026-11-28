@@ -8,7 +8,7 @@ part of 'price_response.dart';
 
 PriceResponse _$PriceResponseFromJson(Map<String, dynamic> json) =>
     PriceResponse()
-      ..currency = json['currency'] as String
+      ..currency = json['currency'] as String?
       ..price = _toDouble(json['price'])
       ..btcPrice = _toDouble(json['btc'])
       ..nanoPrice = _toDouble(json['nano']);

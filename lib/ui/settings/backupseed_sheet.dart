@@ -18,19 +18,20 @@ import 'package:kalium_wallet_flutter/util/caseconverter.dart';
 import 'package:kalium_wallet_flutter/util/user_data_util.dart';
 
 class AppSeedBackupSheet {
-  String _seed;
-  List<String> _mnemonic;
-  List<String> mnemonic;
-  bool showMnemonic;
-  bool _seedCopied;
-  Timer _seedCopiedTimer;
-  bool _mnemonicCopied;
-  Timer _mnemonicCopiedTimer;
+  late String _seed;
+  late List<String> _mnemonic;
+  List<String>? mnemonic;
+  bool? showMnemonic;
+  bool _seedCopied = false;
+  Timer? _seedCopiedTimer;
+  bool _mnemonicCopied = false;
+  Timer? _mnemonicCopiedTimer;
 
   mainBottomSheet(BuildContext context) {
     _seedCopied = false;
     _mnemonicCopied = false;
     sl.get<Vault>().getSeed().then((result) {
+      if (result == null) throw StateError("Missing seed");
       _seed = result;
       _mnemonic = NanoMnemomics.seedToMnemonic(_seed);
       bool showMnemonic = true;
@@ -183,9 +184,7 @@ class AppSeedBackupSheet {
                                       // Set copied style
                                       _mnemonicCopied = true;
                                     });
-                                    if (_mnemonicCopiedTimer != null) {
-                                      _mnemonicCopiedTimer.cancel();
-                                    }
+                                    _mnemonicCopiedTimer?.cancel();
                                     _mnemonicCopiedTimer = new Timer(
                                         const Duration(milliseconds: 1000), () {
                                       try {
@@ -217,9 +216,7 @@ class AppSeedBackupSheet {
                                       // Set copied style
                                       _seedCopied = true;
                                     });
-                                    if (_seedCopiedTimer != null) {
-                                      _seedCopiedTimer.cancel();
-                                    }
+                                    _seedCopiedTimer?.cancel();
                                     _seedCopiedTimer = new Timer(
                                         const Duration(milliseconds: 1000), () {
                                       setState(() {

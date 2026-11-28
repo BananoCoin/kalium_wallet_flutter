@@ -14,7 +14,7 @@ class _BeforeScanScreenState extends State<BeforeScanScreen> {
   void initState() {
     super.initState();
     Future.delayed(Duration(milliseconds: 150), () async {
-      String scanResult = await UserDataUtil.getQRData(DataType.RAW, context);
+      String? scanResult = await UserDataUtil.getQRData(DataType.RAW, context);
       Navigator.pop(context, scanResult);
     });
   }

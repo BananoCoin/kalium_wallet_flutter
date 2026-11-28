@@ -16,7 +16,7 @@ enum OneLineAddressTextType { PRIMARY60, PRIMARY, SUCCESS }
 class UIUtil {
   Widget threeLineAddressText(BuildContext context, String address,
       {ThreeLineAddressTextType type = ThreeLineAddressTextType.PRIMARY,
-      String contactName}) {
+      String? contactName}) {
     String stringPartOne = address.substring(0, 11);
     String stringPartTwo = address.substring(11, 22);
     String stringPartThree = address.substring(22, 44);
@@ -325,7 +325,7 @@ class UIUtil {
   }
 
   Widget threeLineSeedText(BuildContext context, String address,
-      {TextStyle textStyle}) {
+      {TextStyle? textStyle}) {
     textStyle = textStyle ?? AppStyles.textStyleSeed(context);
     String stringPartOne = address.substring(0, 22);
     String stringPartTwo = address.substring(22, 44);
@@ -410,13 +410,11 @@ class UIUtil {
     );
   }
 
-  StreamSubscription<dynamic> _lockDisableSub;
+  StreamSubscription<dynamic>? _lockDisableSub;
 
   Future<void> cancelLockEvent() async {
     // Cancel auto-lock event, usually if we are launching another intent
-    if (_lockDisableSub != null) {
-      _lockDisableSub.cancel();
-    }
+    _lockDisableSub?.cancel();
     EventTaxiImpl.singleton().fire(DisableLockTimeoutEvent(disable: true));
     Future<dynamic> delayed = Future.delayed(Duration(seconds: 10));
     delayed.then((_) {
@@ -427,7 +425,7 @@ class UIUtil {
     });
   }
 
-  static String getMonkeyURL(String address) {
+  static String getMonkeyURL(String? address) {
     return "https://monkey.banano.cc/api/v1/monkey/$address?svc=kalium";
   }
 }

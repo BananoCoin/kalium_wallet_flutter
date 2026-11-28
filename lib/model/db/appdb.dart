@@ -28,26 +28,28 @@ class DBHelper {
   static const String ACCOUNTS_ADD_ACCOUNT_COLUMN_SQL = """
     ALTER TABLE Accounts ADD address TEXT
     """;
-  static Database _db;
+  static Database? _db;
 
   NanoUtil _nanoUtil;
 
-  DBHelper() {
-    _nanoUtil = NanoUtil();
-  }
+  DBHelper() : _nanoUtil = NanoUtil();
 
   Future<Database> get db async {
-    if (_db != null) return _db;
-    _db = await initDb();
-    return _db;
+    return _db ??= await initDb();
   }
 
-  initDb() async {
+  Future<Database> initDb() async {
     io.Directory documentsDirectory = await getApplicationDocumentsDirectory();
     String path = join(documentsDirectory.path, "kalium.db");
     var theDb = await openDatabase(path,
         version: DB_VERSION, onCreate: _onCreate, onUpgrade: _onUpgrade);
     return theDb;
+  }
+
+  Future<String> _seed() async {
+    String? seed = await sl.get<Vault>().getSeed();
+    if (seed == null) throw StateError("seed not found");
+    return seed;
   }
 
   void _onCreate(Database db, int version) async {
@@ -72,7 +74,7 @@ class DBHelper {
     var dbClient = await db;
     List<Map> list =
         await dbClient.rawQuery('SELECT * FROM Contacts ORDER BY name');
-    List<Contact> contacts = new List();
+    List<Contact> contacts = [];
     for (int i = 0; i < list.length; i++) {
       contacts.add(new Contact(
           id: list[i]["id"],
@@ -87,7 +89,7 @@ class DBHelper {
     var dbClient = await db;
     List<Map> list = await dbClient.rawQuery(
         'SELECT * FROM Contacts WHERE name LIKE \'%$pattern%\' ORDER BY LOWER(name)');
-    List<Contact> contacts = new List();
+    List<Contact> contacts = [];
     for (int i = 0; i < list.length; i++) {
       contacts.add(new Contact(
           id: list[i]["id"],
@@ -98,7 +100,7 @@ class DBHelper {
     return contacts;
   }
 
-  Future<Contact> getContactWithAddress(String address) async {
+  Future<Contact?> getContactWithAddress(String address) async {
     var dbClient = await db;
     List<Map> list = await dbClient
         .rawQuery('SELECT * FROM Contacts WHERE address = ?', [address]);
@@ -112,7 +114,7 @@ class DBHelper {
     return null;
   }
 
-  Future<Contact> getContactWithName(String name) async {
+  Future<Contact?> getContactWithName(String name) async {
     var dbClient = await db;
     List<Map> list = await dbClient
         .rawQuery('SELECT * FROM Contacts WHERE name = ?', [name]);
@@ -128,18 +130,18 @@ class DBHelper {
 
   Future<bool> contactExistsWithName(String name) async {
     var dbClient = await db;
-    int count = Sqflite.firstIntValue(await dbClient.rawQuery(
+    int? count = Sqflite.firstIntValue(await dbClient.rawQuery(
         'SELECT count(*) FROM Contacts WHERE lower(name) = ?',
         [name.toLowerCase()]));
-    return count > 0;
+    return count != null && count > 0;
   }
 
   Future<bool> contactExistsWithAddress(String address) async {
     var dbClient = await db;
-    int count = Sqflite.firstIntValue(await dbClient.rawQuery(
+    int? count = Sqflite.firstIntValue(await dbClient.rawQuery(
         'SELECT count(*) FROM Contacts WHERE lower(address) = ?',
         [address.toLowerCase()]));
-    return count > 0;
+    return count != null && count > 0;
   }
 
   Future<int> saveContact(Contact contact) async {
@@ -167,7 +169,7 @@ class DBHelper {
         0;
   }
 
-  Future<bool> setMonkeyForContact(Contact contact, String monkeyPath) async {
+  Future<bool> setMonkeyForContact(Contact contact, String? monkeyPath) async {
     var dbClient = await db;
     return await dbClient.rawUpdate(
             "UPDATE contacts SET monkey_path = ? WHERE address = ?",
@@ -189,7 +191,7 @@ ORDER BY
         ELSE id 
     END;
 """);
-    List<Account> accounts = new List();
+    List<Account> accounts = [];
     for (int i = 0; i < list.length; i++) {
       accounts.add(Account(
           id: list[i]["id"],
@@ -203,7 +205,7 @@ ORDER BY
     for (Account a in accounts) {
       if (a.index > -1) {
         a.address =
-            NanoUtil.seedToAddress(await sl.get<Vault>().getSeed(), a.index);
+            NanoUtil.seedToAddress(await _seed(), a.index);
       }
     }
     return accounts;
@@ -214,7 +216,7 @@ ORDER BY
     List<Map> list = await dbClient.rawQuery(
         'SELECT * FROM Accounts WHERE selected != 1 ORDER BY last_accessed DESC, id ASC LIMIT ?',
         [limit]);
-    List<Account> accounts = new List();
+    List<Account> accounts = [];
     for (int i = 0; i < list.length; i++) {
       accounts.add(Account(
           id: list[i]["id"],
@@ -228,17 +230,15 @@ ORDER BY
     for (Account a in accounts) {
       if (a.index > -1) {
         a.address =
-            NanoUtil.seedToAddress(await sl.get<Vault>().getSeed(), a.index);
+            NanoUtil.seedToAddress(await _seed(), a.index);
       }
     }
     return accounts;
   }
 
-  Future<Account> addAccount({String nameBuilder}) async {
+  Future<Account> addAccount({required String nameBuilder}) async {
     var dbClient = await db;
-    int newAccountId;
-    Account account;
-    await dbClient.transaction((Transaction txn) async {
+    return await dbClient.transaction((Transaction txn) async {
       int nextIndex = 1; // Default starting index
       List<Map> accounts = await txn.rawQuery(
           'SELECT * FROM Accounts WHERE acct_index >= 0 ORDER BY acct_index ASC');
@@ -252,15 +252,14 @@ ORDER BY
       }
 
       String nextName = nameBuilder.replaceAll("%1", nextIndex.toString());
-      account = Account(
+      Account account = Account(
           id: 0,
           index: nextIndex,
           name: nextName,
           lastAccess: 0,
           selected: false,
-          address: NanoUtil.seedToAddress(
-              await sl.get<Vault>().getSeed(), nextIndex));
-      newAccountId = await txn.rawInsert(
+          address: NanoUtil.seedToAddress(await _seed(), nextIndex));
+      int newAccountId = await txn.rawInsert(
           'INSERT INTO Accounts (name, acct_index, last_accessed, selected, address) values(?, ?, ?, ?, ?)',
           [
             account.name,
@@ -270,28 +269,26 @@ ORDER BY
             account.address
           ]);
       account.id = newAccountId;
+      return account;
     });
-    return account;
   }
 
   // See if account exists with private key
   Future<bool> accountExists(String privateKey) async {
     var dbClient = await db;
     String address = NanoUtil.privateToAddress(privateKey).toLowerCase();
-    int count = Sqflite.firstIntValue(await dbClient.rawQuery(
+    int? count = Sqflite.firstIntValue(await dbClient.rawQuery(
         'SELECT count(*) FROM Accounts WHERE lower(address) = ?',
         [address.toLowerCase()]));
-    return count > 0;
+    return count != null && count > 0;
   }
 
   Future<Account> addAccountWithPrivateKey(
-      {String accountName, String privateKey}) async {
+      {required String accountName, required String privateKey}) async {
     var dbClient = await db;
-    Account account;
-    int newAccountId;
-    await dbClient.transaction((Transaction txn) async {
+    return await dbClient.transaction((Transaction txn) async {
       String address = NanoUtil.privateToAddress(privateKey);
-      account = Account(
+      Account account = Account(
           id: 0,
           index: -1,
           name: accountName,
@@ -299,7 +296,7 @@ ORDER BY
           selected: false,
           address: address);
       await sl.get<Vault>().setPrivateKey(address, privateKey);
-      newAccountId = await txn.rawInsert(
+      int newAccountId = await txn.rawInsert(
           'INSERT INTO Accounts (name, acct_index, last_accessed, selected, address) values(?, ?, ?, ?, ?)',
           [
             account.name,
@@ -309,14 +306,15 @@ ORDER BY
             account.address
           ]);
       account.id = newAccountId;
+      return account;
     });
-    return account;
   }
 
   Future<int> deleteAccount(Account account) async {
     var dbClient = await db;
-    if (account.index < 0) {
-      await sl.get<Vault>().deletePrivateKey(account.address);
+    String? address = account.address;
+    if (account.index < 0 && address != null) {
+      await sl.get<Vault>().deletePrivateKey(address);
     }
     return await dbClient
         .rawDelete('DELETE FROM Accounts WHERE id = ?', [account.id]);
@@ -371,11 +369,11 @@ ORDER BY
 
   Future<void> updateAccountBalance(Account account, String balance) async {
     var dbClient = await db;
-    return await dbClient.rawUpdate(
+    await dbClient.rawUpdate(
         'UPDATE Accounts set balance = ? where id = ?', [balance, account.id]);
   }
 
-  Future<Account> getSelectedAccount() async {
+  Future<Account?> getSelectedAccount() async {
     var dbClient = await db;
     List<Map> list =
         await dbClient.rawQuery('SELECT * FROM Accounts where selected = 1');
@@ -384,8 +382,7 @@ ORDER BY
     }
     String address;
     if (list[0]["acct_index"] > -1) {
-      address = NanoUtil.seedToAddress(
-          await sl.get<Vault>().getSeed(), list[0]["acct_index"]);
+      address = NanoUtil.seedToAddress(await _seed(), list[0]["acct_index"]);
     } else {
       address = list[0]["address"];
     }
@@ -400,15 +397,15 @@ ORDER BY
     return account;
   }
 
-  Future<Account> getMainAccount() async {
+  Future<Account?> getMainAccount() async {
     var dbClient = await db;
     List<Map> list =
         await dbClient.rawQuery('SELECT * FROM Accounts where acct_index = 0');
     if (list.length == 0) {
       return null;
     }
-    String address = NanoUtil.seedToAddress(
-        await sl.get<Vault>().getSeed(), list[0]["acct_index"]);
+    String address =
+        NanoUtil.seedToAddress(await _seed(), list[0]["acct_index"]);
     Account account = Account(
         id: list[0]["id"],
         name: list[0]["name"],
@@ -422,6 +419,6 @@ ORDER BY
 
   Future<void> dropAccounts() async {
     var dbClient = await db;
-    return await dbClient.rawDelete('DELETE FROM ACCOUNTS');
+    await dbClient.rawDelete('DELETE FROM ACCOUNTS');
   }
 }

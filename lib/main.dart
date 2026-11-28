@@ -74,8 +74,11 @@ class _AppState extends State<App> {
             dialogBackgroundColor:
                 StateContainer.of(context).curTheme.backgroundDark,
             primaryColor: StateContainer.of(context).curTheme.primary,
-            accentColor: StateContainer.of(context).curTheme.primary10,
-            backgroundColor: StateContainer.of(context).curTheme.backgroundDark,
+            colorScheme: ColorScheme.fromSwatch(
+                accentColor: StateContainer.of(context).curTheme.primary10,
+                backgroundColor:
+                    StateContainer.of(context).curTheme.backgroundDark,
+                brightness: Brightness.dark),
             fontFamily: 'NunitoSans',
             brightness: Brightness.dark,
             useMaterial3: true),
@@ -269,8 +272,8 @@ class Splash extends StatefulWidget {
 }
 
 class SplashState extends State<Splash> with WidgetsBindingObserver {
-  bool _hasCheckedLoggedIn;
-  bool _retried;
+  bool _hasCheckedLoggedIn = false;
+  bool _retried = false;
   Future checkLoggedIn() async {
     if (!_hasCheckedLoggedIn) {
       _hasCheckedLoggedIn = true;

@@ -15,18 +15,21 @@ import 'package:kalium_wallet_flutter/util/numberutil.dart';
 class SendCompleteSheet extends StatefulWidget {
   final String amountRaw;
   final String destination;
-  final String contactName;
-  final String localAmount;
+  final String? contactName;
+  final String? localAmount;
 
   SendCompleteSheet(
-      {this.amountRaw, this.destination, this.contactName, this.localAmount})
+      {required this.amountRaw,
+      required this.destination,
+      this.contactName,
+      this.localAmount})
       : super();
 
   _SendCompleteSheetState createState() => _SendCompleteSheetState();
 }
 
 class _SendCompleteSheetState extends State<SendCompleteSheet> {
-  String amount;
+  late String amount;
 
   @override
   void initState() {

@@ -25,13 +25,14 @@ import 'package:kalium_wallet_flutter/ui/util/routes.dart';
 import 'package:kalium_wallet_flutter/styles.dart';
 import 'package:kalium_wallet_flutter/app_icons.dart';
 import 'package:kalium_wallet_flutter/util/nanoutil.dart';
-import 'package:kalium_wallet_flutter/util/yellowspyglass/representative_node.dart';
+import 'package:kalium_wallet_flutter/util/spyglass/representative_node.dart';
 import 'package:kalium_wallet_flutter/util/sharedprefsutil.dart';
 import 'package:kalium_wallet_flutter/util/biometrics.dart';
 import 'package:kalium_wallet_flutter/util/numberutil.dart';
 import 'package:kalium_wallet_flutter/util/hapticutil.dart';
 import 'package:kalium_wallet_flutter/util/caseconverter.dart';
 import 'package:kalium_wallet_flutter/model/authentication_method.dart';
+import 'package:kalium_wallet_flutter/model/db/account.dart';
 import 'package:kalium_wallet_flutter/model/vault.dart';
 
 import 'changerepresentativemanualentry_sheet.dart';
@@ -40,9 +41,9 @@ class AppChangeRepresentativeSheet {
   // State variables
   bool _addressCopied = false;
   // Timer reference so we can cancel repeated events
-  Timer _addressCopiedTimer;
+  Timer? _addressCopiedTimer;
 
-  StreamSubscription<AuthenticatedEvent> _authSub;
+  StreamSubscription<AuthenticatedEvent>? _authSub;
 
   void _registerBus(BuildContext context) {
     _authSub = EventTaxiImpl.singleton()
@@ -55,9 +56,7 @@ class AppChangeRepresentativeSheet {
   }
 
   void _destroyBus() {
-    if (_authSub != null) {
-      _authSub.cancel();
-    }
+    _authSub?.cancel();
   }
 
   Future<bool> _onWillPop() async {
@@ -66,16 +65,17 @@ class AppChangeRepresentativeSheet {
   }
 
   _getRepresentativeWidgets(
-      BuildContext context, List<RepresentativeNode> list) {
+      BuildContext context, List<RepresentativeNode>? list) {
     if (list == null) return [];
     List<Widget> ret = [];
     list.sort((a, b) {
       int cmp = b.score.compareTo(a.score);
       if (cmp != 0) return cmp;
-      return a.weight.compareTo(b.weight);
+      return a.weightPercentage.compareTo(b.weightPercentage);
     });
     list.forEach((node) {
-      if (node.alias != null && node.alias.trim().length > 0) {
+      String? alias = node.alias;
+      if (alias != null && alias.trim().length > 0) {
         ret.add(_buildSingleRepresentative(
           node,
           context,
@@ -98,7 +98,7 @@ class AppChangeRepresentativeSheet {
             context, StateContainer.of(context).representativeNodes));
   }
 
-  String _sanitizeAlias(String alias) {
+  String _sanitizeAlias(String? alias) {
     if (alias != null) {
       return alias.replaceAll(RegExp(r'[^a-zA-Z_.!?_;:-]'), '');
     }
@@ -106,7 +106,7 @@ class AppChangeRepresentativeSheet {
   }
 
   bool _animationOpen = false;
-  RepresentativeNode _rep;
+  RepresentativeNode? _rep;
 
   _buildSingleRepresentative(RepresentativeNode rep, BuildContext context) {
     return Container(
@@ -167,7 +167,7 @@ class AppChangeRepresentativeSheet {
                                 text: _sanitizeAlias(rep.alias),
                                 style: TextStyle(
                                     color: StateContainer.of(context)
-                                                .wallet
+                                                .wallet!
                                                 .representative ==
                                             rep.address
                                         ? StateContainer.of(context)
@@ -206,7 +206,7 @@ class AppChangeRepresentativeSheet {
                                 ),
                                 TextSpan(
                                   text: NumberUtil.getPercentOfTotalSupply(
-                                      rep.weight),
+                                      rep.weightPercentage),
                                   style: TextStyle(
                                       color: StateContainer.of(context)
                                           .curTheme
@@ -279,27 +279,30 @@ class AppChangeRepresentativeSheet {
         StateContainer.of(context).curTheme.animationOverlayMedium,
         onPoppedCallback: () => _animationOpen = false));
     // If account isnt open, just store the account in sharedprefs
-    if (StateContainer.of(context).wallet.openBlock == null) {
-      await sl.get<SharedPrefsUtil>().setRepresentative(_rep.address);
-      StateContainer.of(context).wallet.representative = _rep.address;
+    if (StateContainer.of(context).wallet!.openBlock == null) {
+      String representative = _rep!.address;
+      await sl.get<SharedPrefsUtil>().setRepresentative(representative);
+      StateContainer.of(context).wallet!.representative = representative;
       sl
           .get<UIUtil>()
           .showSnackbar(AppLocalization.of(context).changeRepSucces, context);
       Navigator.of(context).popUntil(RouteUtils.withNameLike('/home'));
     } else {
       try {
+        String representative = _rep!.address;
+        String? address = StateContainer.of(context).wallet!.address;
+        String? frontier = StateContainer.of(context).wallet!.frontier;
+        if (address == null || frontier == null) {
+          throw StateError("Missing address or frontier");
+        }
         ProcessResponse resp = await sl.get<AccountService>().requestChange(
-            StateContainer.of(context).wallet.address,
-            _rep.address,
-            StateContainer.of(context).wallet.frontier,
-            StateContainer.of(context).wallet.accountBalance.toString(),
-            StateContainer.of(context).selectedAccount.index < 0
-                ? await sl.get<Vault>().getPrivateKey(
-                    StateContainer.of(context).selectedAccount.address)
-                : NanoUtil.seedToPrivate(await sl.get<Vault>().getSeed(),
-                    StateContainer.of(context).selectedAccount.index));
-        StateContainer.of(context).wallet.representative = _rep.address;
-        StateContainer.of(context).wallet.frontier = resp.hash;
+            address,
+            representative,
+            frontier,
+            StateContainer.of(context).wallet!.accountBalance.toString(),
+            await _selectedAccountPrivateKey(context));
+        StateContainer.of(context).wallet!.representative = representative;
+        StateContainer.of(context).wallet!.frontier = resp.hash;
         sl
             .get<UIUtil>()
             .showSnackbar(AppLocalization.of(context).changeRepSucces, context);
@@ -448,14 +451,12 @@ class AppChangeRepresentativeSheet {
                                       onTap: () {
                                         Clipboard.setData(new ClipboardData(
                                             text: StateContainer.of(context)
-                                                .wallet
+                                                .wallet!
                                                 .representative));
                                         setState(() {
                                           _addressCopied = true;
                                         });
-                                        if (_addressCopiedTimer != null) {
-                                          _addressCopiedTimer.cancel();
-                                        }
+                                        _addressCopiedTimer?.cancel();
                                         _addressCopiedTimer = new Timer(
                                             const Duration(milliseconds: 800),
                                             () {
@@ -490,7 +491,7 @@ class AppChangeRepresentativeSheet {
                                             .threeLineAddressText(
                                                 context,
                                                 StateContainer.of(context)
-                                                    .wallet
+                                                    .wallet!
                                                     .representative,
                                                 type: _addressCopied
                                                     ? ThreeLineAddressTextType
@@ -576,10 +577,25 @@ class AppChangeRepresentativeSheet {
         });
   }
 
+  Future<String> _selectedAccountPrivateKey(BuildContext context) async {
+    Account account = StateContainer.of(context).selectedAccount;
+    if (account.index >= 0) {
+      String? seed = await sl.get<Vault>().getSeed();
+      if (seed == null) throw StateError("Missing seed");
+      return NanoUtil.seedToPrivate(seed, account.index);
+    }
+    String? accountAddress = account.address;
+    if (accountAddress == null) throw StateError("Missing account address");
+    String? privateKey = await sl.get<Vault>().getPrivateKey(accountAddress);
+    if (privateKey == null) throw StateError("Missing private key");
+    return privateKey;
+  }
+
   Future<void> authenticateWithPin(String rep, BuildContext context) async {
     // PIN Authentication
-    String expectedPin = await sl.get<Vault>().getPin();
-    bool auth = await Navigator.of(context)
+    String? expectedPin = await sl.get<Vault>().getPin();
+    if (expectedPin == null) return;
+    bool? auth = await Navigator.of(context)
         .push(MaterialPageRoute(builder: (BuildContext context) {
       return new PinScreen(
         PinOverlayType.ENTER_PIN,
