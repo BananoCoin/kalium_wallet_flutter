@@ -98,7 +98,7 @@ class StateContainerState extends State<StateContainer> {
   AvailableCurrency curCurrency = AvailableCurrency(AvailableCurrencyEnum.USD);
   LanguageSetting curLanguage = LanguageSetting(AvailableLanguage.DEFAULT);
   AvailableBlockExplorer curBlockExplorer =
-      AvailableBlockExplorer(AvailableBlockExplorerEnum.CREEPER);
+      AvailableBlockExplorer(AvailableBlockExplorer.defaultExplorer);
   BaseTheme curTheme = KaliumTheme();
   // Currently selected account
   Account selectedAccount =

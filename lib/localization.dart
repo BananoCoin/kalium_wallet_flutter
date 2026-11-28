@@ -1261,18 +1261,12 @@ class AppLocalization {
 
   /// -- NON-TRANSLATABLE ITEMS
   String getBlockExplorerUrl(String hash, AvailableBlockExplorer explorer) {
-    if (explorer.explorer == AvailableBlockExplorerEnum.BANANOLOOKER) {
-      return 'https://bananolooker.com/block/$hash';
-    }
-    return 'https://creeper.banano.cc/explorer/block/$hash';
+    return explorer.getBlockUrl(hash);
   }
 
   String getAccountExplorerUrl(
       String account, AvailableBlockExplorer explorer) {
-    if (explorer.explorer == AvailableBlockExplorerEnum.BANANOLOOKER) {
-      return 'https://bananolooker.com/account/$account';
-    }
-    return 'https://creeper.banano.cc/explorer/account/$account';
+    return explorer.getAccountUrl(account);
   }
 
   String getMonkeyDownloadUrl(String account,

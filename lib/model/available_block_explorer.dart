@@ -1,26 +1,53 @@
 import 'package:flutter/material.dart';
 import 'package:kalium_wallet_flutter/model/setting_item.dart';
 
-enum AvailableBlockExplorerEnum { CREEPER, BANANOLOOKER }
+// Stored by index: 1 was bananolooker (dead)
+enum AvailableBlockExplorerEnum { CREEPER, NANEXPLORER }
 
-/// Represent the available authentication methods our app supports
 class AvailableBlockExplorer extends SettingSelectionItem {
+  static const AvailableBlockExplorerEnum defaultExplorer =
+      AvailableBlockExplorerEnum.CREEPER;
+
   AvailableBlockExplorerEnum explorer;
 
   AvailableBlockExplorer(this.explorer);
+
+  factory AvailableBlockExplorer.fromIndex(int? index) {
+    if (index == null ||
+        index < 0 ||
+        index >= AvailableBlockExplorerEnum.values.length) {
+      return AvailableBlockExplorer(defaultExplorer);
+    }
+    return AvailableBlockExplorer(AvailableBlockExplorerEnum.values[index]);
+  }
 
   String getDisplayName(BuildContext context) {
     switch (explorer) {
       case AvailableBlockExplorerEnum.CREEPER:
         return "creeper.banano.cc";
-      case AvailableBlockExplorerEnum.BANANOLOOKER:
-        return "bananolooker.com";
-      default:
-        return "creeper.banano.cc";
+      case AvailableBlockExplorerEnum.NANEXPLORER:
+        return "nanexplorer.com";
     }
   }
 
-  // For saving to shared prefs
+  String getBlockUrl(String hash) {
+    switch (explorer) {
+      case AvailableBlockExplorerEnum.CREEPER:
+        return "https://creeper.banano.cc/hash/$hash";
+      case AvailableBlockExplorerEnum.NANEXPLORER:
+        return "https://nanexplorer.com/banano/block/$hash";
+    }
+  }
+
+  String getAccountUrl(String account) {
+    switch (explorer) {
+      case AvailableBlockExplorerEnum.CREEPER:
+        return "https://creeper.banano.cc/account/$account";
+      case AvailableBlockExplorerEnum.NANEXPLORER:
+        return "https://nanexplorer.com/banano/account/$account";
+    }
+  }
+
   int getIndex() {
     return explorer.index;
   }
