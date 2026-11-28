@@ -135,7 +135,7 @@ class StateContainerState extends State<StateContainer> {
       nodes = await SpyglassAPI.getVerifiedNodes();
       setState(() {
         representativeNodes = nodes;
-        representativeUpdated = true;
+        representativeUpdated = nodes != null;
       });
     } else {
       nodes = await SpyglassAPI.getCachedVerifiedNodes();
