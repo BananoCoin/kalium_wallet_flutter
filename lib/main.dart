@@ -274,6 +274,7 @@ class Splash extends StatefulWidget {
 class SplashState extends State<Splash> with WidgetsBindingObserver {
   bool _hasCheckedLoggedIn = false;
   bool _retried = false;
+  bool _hasLoadedLocale = false;
   Future checkLoggedIn() async {
     if (!_hasCheckedLoggedIn) {
       _hasCheckedLoggedIn = true;
@@ -385,8 +386,12 @@ class SplashState extends State<Splash> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) {
-    // This seems to be the earliest place we can retrieve the device Locale
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_hasLoadedLocale) {
+      return;
+    }
+    _hasLoadedLocale = true;
     setLanguage();
     sl
         .get<SharedPrefsUtil>()
@@ -394,6 +399,10 @@ class SplashState extends State<Splash> with WidgetsBindingObserver {
         .then((currency) {
       StateContainer.of(context).curCurrency = currency;
     });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return new Scaffold(
       backgroundColor: StateContainer.of(context).curTheme.background,
     );
