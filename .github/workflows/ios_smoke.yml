@@ -34,7 +34,9 @@ jobs:
           xcrun simctl launch --console-pty "$DEVICE" "$BUNDLE_ID" > smoke/console.log 2>&1 &
           sleep 20
           xcrun simctl io "$DEVICE" screenshot smoke/launch_20s.png
-          sleep 40
+          VM_URL=$(grep -o 'http://127.0.0.1:[0-9]*/[^ ]*' smoke/device.log | head -1)
+          dart tool/ios_smoke_probe.dart "${VM_URL/http/ws}ws" > smoke/probe.txt 2>&1 || true
+          sleep 20
           xcrun simctl io "$DEVICE" screenshot smoke/launch_60s.png
           xcrun simctl terminate "$DEVICE" "$BUNDLE_ID" || true
 
