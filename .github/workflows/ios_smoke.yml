@@ -31,10 +31,12 @@ jobs:
           xcrun simctl bootstatus "$DEVICE" -b
           xcrun simctl install "$DEVICE" build/ios/iphonesimulator/Runner.app
           xcrun simctl spawn "$DEVICE" log stream --level debug --predicate 'process == "Runner"' > smoke/device.log 2>&1 &
+          sleep 5
           xcrun simctl launch --console-pty "$DEVICE" "$BUNDLE_ID" > smoke/console.log 2>&1 &
           sleep 20
           xcrun simctl io "$DEVICE" screenshot smoke/launch_20s.png
-          VM_URL=$(grep -o 'http://127.0.0.1:[0-9]*/[^ ]*' smoke/device.log | head -1)
+          VM_URL=$(xcrun simctl spawn "$DEVICE" log show --last 5m --predicate 'process == "Runner" AND eventMessage CONTAINS "VM service"' | grep -o 'http://127.0.0.1:[0-9]*/[^ ]*' | tail -1)
+          echo "vm service: $VM_URL"
           dart tool/ios_smoke_probe.dart "${VM_URL/http/ws}ws" > smoke/probe.txt 2>&1 || true
           sleep 20
           xcrun simctl io "$DEVICE" screenshot smoke/launch_60s.png
